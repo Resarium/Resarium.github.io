@@ -494,11 +494,6 @@ details[open] > summary { background: #666; }
     <button id="toggleTheme" class="icon-btn" title="Toggle Light Mode">
         <i id="themeIcon" data-lucide="sun"></i>
     </button>
-    <!-- Nice button for regenerate edges
-    <button id="regenerateEdgesButton" class="icon-btn" title="Regenerate Edges - EXPERIMENTAL">
-        <i data-lucide="refresh-ccw-dot"></i>
-    </button>
-    -->
 </div>
 
 <div class="content">
@@ -525,7 +520,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const mapFileInput = document.getElementById('mapFileInput');
     const mapFileName = document.getElementById('mapFileName');
     const toggleTheme = document.getElementById('toggleTheme');
-    const regenerateEdgesButton = document.getElementById('regenerateEdgesButton');
 
     // 1. Restore saved theme from localStorage
     const savedTheme = localStorage.getItem('theme');
@@ -554,23 +548,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
         lucide.createIcons();
 
-        if (typeof network !== 'undefined' && typeof getThemedNetworkOptions === 'function') {
+        if (typeof raw === 'undefined' && typeof renderWelcomeNetwork === 'function') {
+            renderWelcomeNetwork();   // no map loaded: rebuild so colors follow the theme
+        } else if (typeof network !== 'undefined' && typeof getThemedNetworkOptions === 'function') {
             network.setOptions(getThemedNetworkOptions());
         }
-        //if (typeof regenerateEdges === 'function') {
-        //    regenerateEdges();
-        //}
     });
-    /*
-    regenerateEdgesButton.addEventListener('click', function () {
-        if (typeof network !== 'undefined' && typeof getThemedNetworkOptions === 'function') {
-            network.setOptions(getThemedNetworkOptions());
-        }
-        if (typeof regenerateEdges === 'function') {
-            regenerateEdges();
-        }
-    });
-    */
 	
     mapFileInput.addEventListener('change', function () {
         if (mapFileInput.files.length > 0) {
@@ -578,12 +561,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 	
-    if (typeof vis !== 'undefined' && typeof createWelcomeNetworkData === 'function' && typeof getThemedNetworkOptions === 'function') {
-        const container = document.getElementById('nodeGraph');
-        const data = createWelcomeNetworkData();
-        const options = getThemedNetworkOptions();
-        window.network = new vis.Network(container, data, options);
-    }
+    if (typeof renderWelcomeNetwork === 'function') renderWelcomeNetwork();
 });
 
 </script>

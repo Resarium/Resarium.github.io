@@ -1,116 +1,91 @@
-window.currentMapText = ""; // raw map text only
+// ======================================
+//  INI parsing - single source of truth
+// ======================================
+window.currentMapText = "";     // raw map text, newlines normalised to \n
+
+const INI_COMMENT = /^\s*;/;
+const INI_SECTION = /^\s*\[([^\]]+)\]\s*$/;
+const INI_PAIR    = /^\s*([^=]+?)\s*=\s*(.*?)\s*$/;
 
 function setMapText(mapText) {
-  window.currentMapText = String(mapText || "").replace(/\r\n?/g, "\n");
+    const text = String(mapText || "").replace(/\r\n?/g, "\n");
+    if (text !== window.currentMapText) {
+        window.currentMapText = text;
+        window._sectionIndex  = null;
+        window._iniConfig     = null;
+        window._variableUsage = null;
+    }
+    return text;
 }
 
-function escapeRegExp(s) {
-  return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+function parseIni(text) {
+    const sections = new Map();
+    const lines = String(text || "").split("\n");
+    let cur = null;
 
-function findBlocksByExactId(text, id) {
-  if (id == null) return [];
-  const s = String(text || "");
-  const target = String(id).trim();
-  const results = [];
-  const headerPattern = /(^|\n)[ \t]*\[[^\]\n]+\]/g; // any header at start of a line
-  let searchFrom = 0;
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (!line || INI_COMMENT.test(line)) continue;
 
-  while (true) {
-    // Find the exact header
-    const exactNeedle = `\n[${target}]`;
-    let hStart = s.indexOf(exactNeedle, searchFrom);
-    let headerPrefixLen = 1; // default = "\n"
+        const header = INI_SECTION.exec(line);
+        if (header) {
+            const name = header[1].trim();
+            if (!sections.has(name)) {
+                sections.set(name, { name: name, entries: [], obj: {}, occurrences: 0 });
+            }
+            cur = sections.get(name);
+            cur.occurrences++;
+            continue;
+        }
 
-    // Also handle if the very file starts with the header (no leading \n)
-    if (results.length === 0 && searchFrom === 0 && hStart !== 0 && s.startsWith(`[${target}]`)) {
-      hStart = 0;
-      headerPrefixLen = 0;
+        if (!cur) continue;
+
+        const kv = INI_PAIR.exec(line);
+        if (!kv) continue;
+
+        const key   = kv[1].trim();
+        const value = kv[2].trim();
+        cur.entries.push({ key: key, value: value, line: i + 1 });
+        cur.obj[key] = value;
     }
 
-    // If not found, try forgiving header: spaces inside the brackets
-    if (hStart === -1) {
-      const forgiving = new RegExp(`(^|\\n)[ \\t]*\\[\\s*${escapeRegExp(target)}\\s*\\]`, "g");
-      forgiving.lastIndex = searchFrom;
-      const m = forgiving.exec(s);
-      if (!m) break;
-      hStart = m.index + m[1].length;        // position at '['
-      headerPrefixLen = 1;                    // we consumed \n in group 1
+    return sections;
+}
+
+function getSectionIndex(text) {
+    if (text !== undefined) setMapText(text);
+    if (!window._sectionIndex) {
+        window._sectionIndex = parseIni(window.currentMapText);
     }
-
-    // Find end of this header line (start of body)
-    const afterHeader = s.indexOf("\n", hStart);
-    const bodyStart = afterHeader === -1 ? s.length : afterHeader + 1;
-
-    // Find the next header at the start of a line to delimit the body
-    headerPattern.lastIndex = bodyStart;
-    const next = headerPattern.exec(s);
-    const bodyEnd = next ? next.index + (next[0].startsWith("\n") ? 1 : 0) : s.length;
-
-    const body = s.slice(bodyStart, bodyEnd).replace(/\s+$/,"");
-    results.push({ id: target, body });
-
-    // Move search forward; avoid infinite loops on the same header
-    searchFrom = bodyEnd;
-  }
-  return results;
+    return window._sectionIndex;
 }
 
-// Parse body to ordered key=val list + a last-wins object view
-function parseKeyValBodyOrdered(body) {
-  const lines = String(body || "").split(/\r?\n/);
-  const entries = [];
-  const obj = {};
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const m = line.match(/^\s*([^=]+?)\s*=\s*(.*)\s*$/);
-    if (!m) continue;
-    const key = m[1].trim();
-    const value = m[2].trim();
-    entries.push({ key, value, line: i + 1 });
-    obj[key] = value; // last one wins
-  }
-  return { entries, obj };
+function getSection(id) {
+    if (id == null) return null;
+    return getSectionIndex().get(String(id).trim()) || null;
 }
 
-// Merge ALL occurrences of [ID] in order: earlier first, later overrides
+const EMPTY_SECTION = { name: "", entries: [], obj: {}, occurrences: 0 };
+
+function parseINIString(data) {
+    setMapText(data);
+    if (!window._iniConfig) {
+        const config = {};
+        getSectionIndex().forEach(function (sec, name) { config[name] = sec.obj; });
+        window._iniConfig = config;
+    }
+    return window._iniConfig;
+}
+
 function getMergedEntriesForId(mapText, id) {
-  const blocks = findBlocksByExactId(mapText, id);
-  const mergedEntries = [];
-  const mergedObj = {};
-  blocks.forEach((blk, blkIndex) => {
-    const { entries } = parseKeyValBodyOrdered(blk.body);
-    entries.forEach(en => {
-      mergedEntries.push({ ...en, sourceBlockIndex: blkIndex });
-      mergedObj[en.key] = en.value;
-    });
-  });
-  return { entries: mergedEntries, obj: mergedObj, occurrences: blocks.length };
+    if (mapText !== undefined) setMapText(mapText);
+    return getSection(id) || EMPTY_SECTION;
 }
 
-// Extract a plausible ID token from a value like "ABC123, something"
 function extractIdToken(maybeId) {
-  if (maybeId == null) return null;
-  const m = String(maybeId).match(/[^\s,;()]+/);
-  return m ? m[0] : null;
-}
-
-function parseTaskForceUnitsFromObj(tfObj) {
-  return Object.keys(tfObj)
-    .filter(k => /^\d+$/.test(k))
-    .map(k => {
-      const [count, type] = String(tfObj[k]).split(",").map(s => s.trim());
-      const n = Number(count);
-      return (!type || Number.isNaN(n)) ? null : `${n} × ${type}`;
-    })
-    .filter(Boolean);
-}
-
-function taskForcePretty(tfObj, tfId) {
-  const units = parseTaskForceUnitsFromObj(tfObj);
-  if (units.length) return units.join(", ");
-  const name = tfObj.Name || tfObj.name || "";
-  return `${name ? name + " " : ""}(ID ${tfId})`;
+    if (maybeId == null) return null;
+    const m = String(maybeId).match(/[^\s,;()]+/);
+    return m ? m[0] : null;
 }
 
 function resolveTeamBundle(teamId) {
@@ -141,94 +116,8 @@ function colorizeVal(v) {
   return `<span>${s}</span>`;
 }
 
-function renderKvLines(id, entries) {
-  const head = id ? `[${id}]` : '';
-  const rows = entries.map(e => `${e.key}=${colorizeVal(e.value)}`);
-  return [head, ...rows].filter(Boolean).join('\n');
-}
-
-function renderPanel(title, id, entries) {
-  // Fallback to empty array if no entries
-  const safeEntries = Array.isArray(entries) ? entries : [];
-
-  return `
-    <div class="peek-col" style="
-      flex: 1 1 0;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      border-left: 1px solid var(--input-border-dark);
-    ">
-      <div style="
-        padding: 4px 8px;
-        border-bottom: 1px solid var(--input-border-dark);
-        letter-spacing: .5px;
-        font-weight: 700;
-        background: var(--canvas-bg);
-      ">
-        ${title}
-      </div>
-
-      <div style="
-        padding: 6px 8px;
-        border-bottom: 1px solid var(--input-border-dark);
-        font-family: var(--mono, "Inter", sans-serif);
-        font-size: 10px;
-        background: var(--canvas-bg);
-      ">
-        ${id ? `[${id}]` : `(not set)`}
-      </div>
-
-      <div style="
-        flex: 1;
-        overflow: auto;
-        font-family: var(--mono, "Inter", sans-serif);
-        font-size: 10px;
-        line-height: 1.35;
-        padding: 8px;
-      ">
-        ${safeEntries.map(e => `
-          <div style="display:flex;justify-content:space-between;gap:8px;">
-            <span>${e.key}</span>
-            <span>${colorizeVal(e.value)}</span>
-          </div>
-        `).join("")}
-      </div>
-    </div>
-  `;
-}
-
-function ensureteamInfoEl() {
-  let el = document.getElementById("teamInfo");
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "teamInfo";
-    el.style.position = "absolute";
-    el.style.display = "none";
-    el.style.zIndex = 9999;
-    el.style.background = "transparent";
-    el.style.color = "inherit";
-    el.style.userSelect = "text";
-    el.style.padding = "0";
-    el.style.border = "none";
-    el.style.boxShadow = "none";
-	
-    el.style.width = "auto";
-    el.style.height = "auto";
-    document.body.appendChild(el);
-  }
-  return el;
-}
-
-function hideteamInfo() {
-  const el = document.getElementById('teamInfo');
-  if (!el) return;
-  el.style.display = 'none';
-  el.innerHTML = '';
-}
-
 function showteamInfoRaw(teamId, anchorEvent) {
-  hideteamInfo(); // remove old panel if open
+  hideteamInfo();
 
   const el = document.createElement("div");
   el.id = "teamInfo";
@@ -267,12 +156,12 @@ function showteamInfoRaw(teamId, anchorEvent) {
                     border-bottom:1px solid var(--input-border-dark);">
           ${title}
         </div>
-        <div style="padding:6px 10px; font-family:var(--mono, "Inter", sans-serif);; font-size:10px;
+        <div style="padding:6px 10px; font-family:var(--mono, 'Inter', sans-serif); font-size:10px;
                     font-weight:600; border-bottom:1px solid var(--input-border-dark);">
           ${idLabel}
         </div>
         <div style="flex:1; overflow:auto; padding:8px;
-                    font-family:var(--mono, "Inter", sans-serif);; font-size:10px; line-height:1.35;">
+                    font-family:var(--mono, 'Inter', sans-serif); font-size:12px; line-height:1.35;">
           ${safe.map(e => `
             <div style="display:flex; justify-content:space-between; gap:8px;">
               <span>${e.key}</span><span>${colorizeVal(e.value)}</span>
@@ -373,130 +262,165 @@ function makeTeamIdSpan(id) {
   return span;
 }
 
-function regenerateEdges() {
-    // verify raw when regenerating edges
-    if (typeof raw === 'undefined') {
-        return;
+// Customizable ScriptType actions that modify variables
+const SCRIPT_VAR_ACTIONS = {
+    39: { scope: 'local',  kind: 'set'   },
+    40: { scope: 'local',  kind: 'clear' },
+    12: { scope: 'global', kind: 'set'   },
+    38: { scope: 'global', kind: 'clear' }
+};
+
+function getTeamIds(sections) {
+    const ids = [];
+    const list = sections.get('TeamTypes');
+    if (list) {
+        list.entries.forEach(e => {
+            if (!/^\d+$/.test(e.key)) return;
+            const id = extractIdToken(e.value);
+            if (id) ids.push(id);
+        });
     }
-    // modify the raw with the new values
-    // this is very ugly because instead I should try to get existing one from index
-    // not to mention i bet there is an easier way to do this
-    if (localStorage.getItem('theme') == 'light') {
-        for (var i = 0; i < raw.edges.length; i++) { 
-            if (raw.edges[i].color === '#17CB49') {
-	        raw.edges[i].color = '#129e36';
-	    }
-            else if (raw.edges[i].color === '#f74141') {
-	        raw.edges[i].color = '#d12f2f';
-	    }
-            else if (raw.edges[i].color === '#FFEE22') {
-	        raw.edges[i].color = '#d1ba15';
-	    }
-	    else if (raw.edges[i].color === '#168FFF') {
-	        raw.edges[i].color = '#1c6fdb';
-	    }
-            else if (raw.edges[i].color === '#FF9F2D') {
-	        raw.edges[i].color = '#e67e22';
-	    }
-	}
-	for (var i = 0; i < raw.nodes.length; i++) {
-	    if (raw.nodes[i].shape === 'triangle') {
-		raw.nodes[i].color.background = '#FFB2FF';
-                raw.nodes[i].color.border = '#990099';
-		raw.nodes[i].color.highlight.border = '#990099'
-	    }
-	}
-    }
-    if (localStorage.getItem('theme') == 'dark') {
-        for (var i = 0; i < raw.edges.length; i++) { 
-            if (raw.edges[i].color === '#129e36') {
-	        raw.edges[i].color = '#17CB49';
-	    }
-            else if (raw.edges[i].color === '#d12f2f') {
-	        raw.edges[i].color = '#f74141';
-	    }
-            else if (raw.edges[i].color === '#d1ba15') {
-	        raw.edges[i].color = '#FFEE22';
-	    }
-	    else if (raw.edges[i].color === '#1c6fdb') {
-	        raw.edges[i].color = '#168FFF';
-	    }
-            else if (raw.edges[i].color === '#e67e22') {
-	        raw.edges[i].color = '#FF9F2D';
-	    }
-	}
-	for (var i = 0; i < raw.nodes.length; i++) {
-	    if (raw.nodes[i].shape === 'triangle') {
-		raw.nodes[i].color.background = '#CC33CC';
-                raw.nodes[i].color.border = '#FF00FF';
-		raw.nodes[i].color.highlight.border = '#FF00FF'
-	    }
-	}
-    }
-	
-    // generate everything with the new values
-    generateNetwork(raw);
-    
-    /*
-    if (!nodesView) return;
-
-    const updatedEdges = [];
-
-    for (const node of nodesView.get()) {
-        const id = node.id;
-
-        if (node.house) {
-            // Triggers: rewire links
-            const raw = nodesData.get(id);
-            const actions = raw?.actions || [];
-            const eventsList = raw?.events || [];
-
-            for (const action of actions) {
-                switch (action.type) {
-                    case 12:
-                        updatedEdges.push({from: id, to: action.p[1], arrows: "to", color: getTriggerColor('destroy')});
-                        break;
-                    case 22:
-                        updatedEdges.push({from: id, to: action.p[1], arrows: "to", color: getTriggerColor('force')});
-                        break;
-                    case 53:
-                        updatedEdges.push({from: id, to: action.p[1], arrows: "to", color: getTriggerColor('enable')});
-                        break;
-                    case 54:
-                        updatedEdges.push({from: id, to: action.p[1], arrows: "to", color: getTriggerColor('disable')});
-                        break;
-                }
-            }
-
-            for (const event of eventsList) {
-                switch (event.type) {
-                    case 36:
-                        updatedEdges.push({from: 'L' + event.p[0], to: id, arrows: "to", color: getTriggerColor('enable'), dashes: true});
-                        break;
-                    case 37:
-                        updatedEdges.push({from: 'L' + event.p[0], to: id, arrows: "to", color: getTriggerColor('disable'), dashes: true});
-                        break;
-                    case 27:
-                        updatedEdges.push({from: 'G' + event.p[0], to: id, arrows: "to", color: getTriggerColor('enable'), dashes: true});
-                        break;
-                    case 28:
-                        updatedEdges.push({from: 'G' + event.p[0], to: id, arrows: "to", color: getTriggerColor('disable'), dashes: true});
-                        break;
-                }
-            }
-
-            if (raw.link && raw.link.trim() !== '<none>') {
-                updatedEdges.push({from: id, to: raw.link, arrows: "to;from", color: getTriggerColor('link')});
-            }
+    if (!ids.length) {
+        // A TeamType is a section containing a "Script=" and a "TaskForce="
+        for (const [name, sec] of sections) {
+            if (sec.obj.Script && (sec.obj.TaskForce || sec.obj.Taskforce)) ids.push(name);
         }
     }
+    return Array.from(new Set(ids));
+}
 
-    // Re-apply the edges
-    network.setData({
-        nodes: nodesView,
-        edges: updatedEdges
+function buildVariableUsageIndex() {
+    const sections = getSectionIndex();
+    const usage = {
+        local:  { set: {}, clear: {} },
+        global: { set: {}, clear: {} }
+    };
+
+    getTeamIds(sections).forEach(teamId => {
+        const team = sections.get(teamId);
+        if (!team) return;
+
+        const scriptId = extractIdToken(team.obj.Script || team.obj.ScriptTypeId || team.obj.ScriptId);
+        if (!scriptId) return;
+
+        const script = sections.get(scriptId);
+        if (!script) return;
+
+        script.entries.forEach(step => {
+            if (!/^\d+$/.test(step.key)) return;	// Skip "Name="
+
+            const parts  = String(step.value).split(',');
+            const action = parseInt(parts[0], 10);
+            const mapped = SCRIPT_VAR_ACTIONS[action];
+            if (!mapped) return;
+
+            const varId = parseInt(parts[1], 10);
+            if (Number.isNaN(varId)) return;
+
+            const bucket = usage[mapped.scope][mapped.kind];
+            const key = String(varId);
+            (bucket[key] = bucket[key] || []).push({
+                teamId:     teamId,
+                teamName:   team.obj.Name || '',
+                scriptId:   scriptId,
+                scriptName: script.obj.Name || '',
+                step:       parseInt(step.key, 10)
+            });
+        });
     });
-    */
+
+    return usage;
+}
+
+function getVariableUsageIndex() {
+    const text = window.currentMapText || '';
+    if (window._variableUsageSrc !== text || !window._variableUsage) {
+        try {
+            window._variableUsage = buildVariableUsageIndex();
+        } catch (error) {
+            console.log(error);
+            window._variableUsage = { local: {set:{},clear:{}}, global: {set:{},clear:{}} };
+        }
+        window._variableUsageSrc = text;
+    }
+    return window._variableUsage;
+}
+
+function makeVariableUsageSection(title, records, emptyText) {
+    const wrap = document.createElement('details');
+    wrap.open = true;
+
+    const groups = new Map();
+    (records || []).forEach(r => {
+        const key = r.teamId + '|' + r.scriptId;
+        if (!groups.has(key)) groups.set(key, { ...r, steps: [] });
+        groups.get(key).steps.push(r.step);
+    });
+
+    const summary = document.createElement('summary');
+    summary.innerHTML = `${title}&nbsp;(${groups.size})`;
+    wrap.appendChild(summary);
+
+    if (!groups.size) {
+        const d = document.createElement('div');
+        d.className = 'listItem';
+        d.innerHTML = `<span style="opacity:.6;font-style:italic;">${emptyText || 'None'}</span>`;
+        wrap.appendChild(d);
+        return wrap;
+    }
+
+    Array.from(groups.values()).forEach(g => {
+        const d = document.createElement('div');
+        d.className = 'listItem';
+        const steps = g.steps.sort((a, b) => a - b);
+        d.title = `TeamType ${g.teamId}${g.teamName ? ' (' + g.teamName + ')' : ''}`
+                + ` uses ScriptType ${g.scriptId}${g.scriptName ? ' (' + g.scriptName + ')' : ''}`
+                + ` at step${steps.length > 1 ? 's' : ''} ${steps.join(', ')}`;
+
+        d.appendChild(document.createTextNode('Team '));
+        d.appendChild(makeTeamIdSpan(g.teamId));
+        if (g.teamName) d.appendChild(document.createTextNode(` ${g.teamName}`));
+
+        const tail = document.createElement('span');
+        tail.style.opacity = '.75';
+        tail.innerHTML = `&nbsp;&rarr;&nbsp;Script ${g.scriptId}`
+                       + `&nbsp;<span style="opacity:.7;">(step${steps.length > 1 ? 's' : ''} ${steps.join(', ')})</span>`;
+        d.appendChild(tail);
+
+        wrap.appendChild(d);
+    });
+
+    return wrap;
+}
+
+function displayVariableInfo(raw, info) {
+    const idStr    = String(raw.id);
+    const isGlobal = idStr.charAt(0) === 'G';
+    const varId    = idStr.slice(1);
+    const scope    = isGlobal ? 'global' : 'local';
+    const kind     = isGlobal ? 'Global Variable' : 'Local Variable';
+    const usage    = getVariableUsageIndex()[scope];
+
+    const head = document.createElement('div');
+    head.innerHTML = `
+        <div class='listItem'><b>${kind}</b></div>
+        <div class='listItem'>Name:&nbsp;${raw.label}</div>
+        <div class='listItem'>ID:&nbsp;${varId}</div>
+        <div class='listItem'>Initial Value:&nbsp;${raw.initValue !== undefined ? raw.initValue : '<span style="opacity:.6;">n/a (not stored in the map)</span>'}</div>`;
+    info.appendChild(head);
+
+    info.appendChild(makeVariableUsageSection(
+        'Set by Team(s)',
+        usage.set[varId],
+        'No team script sets this variable.'
+    ));
+    info.appendChild(makeVariableUsageSection(
+        'Cleared by Team(s)',
+        usage.clear[varId],
+        isGlobal
+            ? 'No script action clears global variables.'
+            : 'No team script clears this variable.'
+    ));
 }
 
 function getThemedNetworkOptions() {
@@ -544,7 +468,13 @@ function getThemedNetworkOptions() {
                 }
             },
             font: {
-                color: css.getPropertyValue('--font-color').trim()
+                color: css.getPropertyValue('--font-color').trim(),
+                multi: 'html',
+                bold: {
+                    color: css.getPropertyValue('--color-accent').trim(),
+                    size: 22,
+                    vadjust: 4
+                }
             }
         }
     };
@@ -558,7 +488,7 @@ function getThemedTreeOptions() {
             hierarchical: {
                 enabled: true,
                 direction: 'LR',
-                sortMethod: 'hubsize',
+                sortMethod: 'hubsize',  // VisJS Hubsize
             }
         },
         physics: {
@@ -592,7 +522,13 @@ function getThemedTreeOptions() {
                 }
             },
             font: {
-                color: css.getPropertyValue('--font-color').trim()
+                color: css.getPropertyValue('--font-color').trim(),
+                multi: 'html',
+                bold: {
+                    color: css.getPropertyValue('--color-accent').trim(),
+                    size: 22,
+                    vadjust: 4
+                }
             }
         },
         background: {
@@ -608,8 +544,7 @@ var focusOptions = {
     animation: {duration: 1000,easingFunction: "easeInOutQuad"},
 };
 
-// Returns the CSS custom property value for a given trigger type
-// Dynamically assigns colors depending on the active theme
+// Assign colors depending on the active theme
 const getTriggerColor = (type) => {
     const root = getComputedStyle(document.body);
     switch (type) {
@@ -623,44 +558,167 @@ const getTriggerColor = (type) => {
     }
 };
 
-
+//  Replace the old createWelcomeNetworkData
 function createWelcomeNetworkData() {
-    return {
-        nodes: [
-            { id: 0, label: "Load a Red Alert 2 map file", shape: "box" },
-            { id: 1, label: "to see the triggers!", shape: "box" },
-            { id: 2, label: "Drag and drop also works!", shape: "box" }
-        ],
-        edges: [
-            { from: 0, to: 1, arrows: "to", length: 250, color: getTriggerColor('enable') },
-            { from: 2, to: 1, arrows: "to", length: 250, color: getTriggerColor('enable') },
-            { from: 0, to: 2, arrows: "to;from", length: 250, color: getTriggerColor('link') }
-        ]
+    const css = getComputedStyle(document.body);
+    const accent = css.getPropertyValue('--color-accent').trim();
+
+    const C = {
+        enable:  getTriggerColor('enable'),
+        disable: getTriggerColor('disable'),
+        destroy: getTriggerColor('destroy'),
+        force:   getTriggerColor('force'),
+        link:    getTriggerColor('link'),
+        global:  getTriggerColor('global')
     };
+
+    const ONCE   = '\u2609'; // persistence 1 - one time / AND
+    const REPEAT = '\u267E'; // persistence 2 - repeating / OR
+
+    const node = (id, x, y, label, extra) => Object.assign({
+        id: id, x: x, y: y, label: label,
+        shape: 'box', physics: false
+    }, extra || {});
+
+    const caption = (id, x, y, text) => ({
+        id: id, x: x, y: y, label: text,
+        shape: 'text', physics: false,
+        font: { size: 20, color: accent }
+    });
+
+    const edge = (from, to, color, label, extra) => Object.assign({
+        from: from, to: to, label: label, arrows: 'to', color: color
+    }, extra || {});
+
+    // Trigger acting on itself
+    const selfLoop = (id, color) => ({
+        from: id, to: id, arrows: 'to', color: color,
+        smooth: { enabled: true, type: 'curvedCW', roundness: 0.5 },
+        selfReference: {
+            size: 42,
+            angle: Math.PI / 4,
+            renderBehindTheNode: false
+        }
+    });
+
+    const dashed = { dashes: true };
+
+    const nodes = [
+        node('cta', 610, -620,
+            'Load a Red Alert 2 map file to begin\nDrag and drop works too\n\nEverything below is a legend',
+            {
+                widthConstraint: { maximum: 480 },
+                        borderWidth: 3,
+                        color: { border: accent, highlight: { border: accent } },
+                        font: {
+                            size: 22,
+						}			
+            }),
+
+        // What one trigger does to a mf
+        caption('capA', 0, -450, 'Trigger to trigger'),
+        node('a_src', 0, 0, 'Trigger <b>' + ONCE + '</b>'),
+        node('a_en',  400, -300, 'Trigger'),
+        node('a_dis', 400, -100, 'Trigger'),
+        node('a_des', 400,  100, 'Trigger'),
+        node('a_for', 400,  300, 'Trigger'),
+        node('a_lnk', -420,   0, 'Trigger <b>' + REPEAT + '</b>'),
+
+        // Variables
+        caption('capB', 1240, -450, 'Triggers through variables'),
+        node('b_t1',  860, -240, 'Trigger'),
+        node('b_lv', 1240, -240, 'Local Variable', { shape: 'diamond' }),
+        node('b_t2', 1620, -240, 'Trigger'),
+        node('b_t3',  860,  200, 'Trigger'),
+        node('b_gv', 1240,  200, 'Global Variable', {
+            shape: 'triangle',
+            color: { border: C.global, highlight: { border: C.global } }
+        }),
+        node('b_t4', 1620,  200, 'Trigger'),
+
+        // Styles and self-referencing
+        caption('capC', 660, 500, 'Node styles'),
+        node('c_and',  -300, 640, '<b>' + ONCE + '</b> Persistence 1 - One Time AND'),
+        node('c_or',     20, 640, '<b>' + REPEAT + '</b> Persistence 2 - Repeating OR'),
+        node('c_off',   340, 640, 'Disabled by Default', {
+            color: { border: '#ff0000', highlight: { border: '#ff0000' } }
+        }),
+        node('c_self_en',  660, 640, 'Enables itself'),
+        node('c_self_dis', 980, 640, 'Disables itself'),
+        node('c_self_des', 1300, 640, 'Destroys itself'),
+        node('c_self_for', 1620, 640, 'Forces itself')
+    ];
+
+    const edges = [
+        // Trigger interactions
+        edge('a_src', 'a_en',  C.enable,  'Enable'),
+        edge('a_src', 'a_dis', C.disable, 'Disable'),
+        edge('a_src', 'a_des', C.destroy, 'Destroy'),
+        edge('a_src', 'a_for', C.force,   'Force'),
+        edge('a_src', 'a_lnk', C.link,    'Attached Triggers', { arrows: 'to;from' }),
+
+        // Variable interactions
+        edge('b_t1', 'b_lv', C.enable,  'Set Variable',             dashed),
+        edge('b_lv', 'b_t2', C.enable,  'Variable is set',   dashed),
+        edge('b_t3', 'b_gv', C.disable, 'Clear Variable',           dashed),
+        edge('b_gv', 'b_t4', C.disable, 'Variable is clear', dashed),
+
+        // Self-referencing
+        selfLoop('c_self_en',  C.enable),
+        selfLoop('c_self_dis', C.disable),
+        selfLoop('c_self_des', C.destroy),
+        selfLoop('c_self_for', C.force)
+    ];
+
+    return { nodes: nodes, edges: edges };
 }
 
-var networkOptionsDefault = getThemedNetworkOptions()
+function getWelcomeNetworkOptions() {
+    const css = getComputedStyle(document.body);
+    const opts = getThemedNetworkOptions();
 
+    opts.physics = { enabled: false };
+    opts.layout = { hierarchical: { enabled: false } };
+    opts.interaction = Object.assign({}, opts.interaction, {
+        dragNodes: true,
+        hover: true
+    });
+    opts.edges = Object.assign({}, opts.edges, {
+        smooth: false,
+        font: {
+            size: 15,
+            color: css.getPropertyValue('--font-color').trim(),
+            strokeWidth: 5,
+            strokeColor: css.getPropertyValue('--canvas-bg').trim(),
+            align: 'horizontal'
+        }
+    });
 
-var networkOptionsTree = {
-    layout:{
-        hierarchical:{
-            enabled: true,
-            direction: 'LR',
-            sortMethod: 'hubsize',  // hubsize, directed
-            // directed is the natural choice for hierachy layout, however, looping confuse the graph algorithm and produce ugly graph
-            // using hubsize by default, but directed is not out of the question yet in future version
-        }
-    },
-    physics:{
-        enabled: true,
-        hierarchicalRepulsion: {
-            avoidOverlap: 0.5
-        }
+    return opts;
+}
+
+function renderWelcomeNetwork() {
+    if (typeof vis === 'undefined') return;
+    const container = document.getElementById('nodeGraph');
+    if (!container) return;
+
+    if (window.network && typeof window.network.destroy === 'function') {
+        try { window.network.destroy(); } catch (e) { /* nothing to destroy */ }
     }
+
+    window.network = new vis.Network(
+        container,
+        createWelcomeNetworkData(),
+        getWelcomeNetworkOptions()
+    );
+    window.network.fit();
 }
 
-// global options for filters
+window.createWelcomeNetworkData = createWelcomeNetworkData;
+window.getWelcomeNetworkOptions = getWelcomeNetworkOptions;
+window.renderWelcomeNetwork = renderWelcomeNetwork;
+
+// Global options for filters
 var nodeFilterOptions = {
     triggers: true,
     variables: true,
@@ -669,7 +727,7 @@ var nodeFilterOptions = {
     hard: true
 };
 
-// for easy normal hard check box
+// Easy/Normal/Hard checkbox
 document.getElementById('toggleEasy').onchange = quickFilter('easy');
 document.getElementById('toggleNormal').onchange = quickFilter('normal');
 document.getElementById('toggleHard').onchange = quickFilter('hard');
@@ -680,7 +738,7 @@ function quickFilter(str){
     };
 }
 
-// global physics
+// Global physics
 var pc = document.getElementById("togglePhysics");
 pc.addEventListener("change", (e) =>{
     network.setOptions({physics:{enabled:e.target.checked}});
@@ -702,8 +760,6 @@ document.getElementById("btnCenterView").addEventListener("click", function () {
     network.fit();
 });
 
-
-//async load final alert events/actions data
 var fadata = new XMLHttpRequest();
 
 fadata.onreadystatechange = function () {
@@ -718,8 +774,6 @@ fadata.send();
 var events = [];
 var actions = [];
 
-
-//on load initialization
 window.onload = function() {
     document.getElementById('searchMenu').value = '';
     var mapFileInput = document.getElementById('mapFileInput');
@@ -753,8 +807,6 @@ window.onload = function() {
         reader.onerror = error=>console.log(error);
 	});
 }
-
-
  
 container.ondragover = function(e){
     e.preventDefault();
@@ -769,7 +821,7 @@ container.ondrop = function(e) {
     
 }
 
-// search filter function
+// Search filter function
 function searchFilterFunc(){
     var input = document.getElementById('searchMenu');
     var filter = input.value.toLowerCase();
@@ -789,7 +841,6 @@ function searchFilterFunc(){
     
 }
 
-// receive an object and populate information box
 function displayInfo(raw){
     var info = document.getElementById('info');
     while(info.hasChildNodes()){
@@ -798,54 +849,84 @@ function displayInfo(raw){
     if(typeof(raw)=='string'){
         info.innerHTML = raw;
         return;
-    } 
-    // Triggers:
+    }
+
+    // Triggers
     if(raw.house){
-        // ID and Label
+        const evDef = function(t){
+            return (typeof events !== 'undefined' && events && events[t]) ? events[t] : {
+                name: 'Unknown event ' + t,
+                description: 'Not present in fadata.json',
+                p: [0, 0]
+            };
+        };
+        const acDef = function(t){
+            return (typeof actions !== 'undefined' && actions && actions[t]) ? actions[t] : {
+                name: 'Unknown action ' + t,
+                description: 'Not present in fadata.json',
+                p: [0, 0, 0, 0, 0, 0, 0]
+            };
+        };
+
+        // Warn if fadata is missing
+        if (typeof events === 'undefined' || !events || events.length === 0) {
+            var warn = document.createElement('div');
+            warn.className = 'listItem';
+            warn.innerHTML = "<span class='yellow'>fadata.json did not load, so event and "
+                           + "action names are unavailable. Serve the page over http rather "
+                           + "than opening the file directly, and check that fadata.json sits "
+                           + "next to main.js.</span>";
+            info.appendChild(warn);
+        }
+
+        // ID and label
         var d0 = document.createElement('div');
         d0.innerHTML = `
             <div class='listItem'>Name:&nbsp;${raw.label}</div>
             <div class='listItem'>ID:&nbsp;${raw.id}</div>
             `;
-        
+        info.appendChild(d0);
+
         var d1 = document.createElement('details');
         var s1 = document.createElement('summary');
         s1.innerHTML = 'Basic Info';
         d1.appendChild(s1);
         d1.open = true;
         const tags = raw.tags.join(',&nbsp')
-        repeatType = raw.repeat==0 ? 'one time OR' : raw.repeat==1 ? 'one time AND' : 'repeating OR' ;
+        var repeatType = raw.repeat==0 ? 'one time OR' : raw.repeat==1 ? 'one time AND' : 'repeating OR' ;
         d1.innerHTML +=  `
             <div class='listItem'>House: ${raw.house}</div> 
             <div class='listItem'>Repeat: ${raw.repeat} (${repeatType})</div>
             <div class='listItem'>Tags: ${tags} </div>`
         if(raw.link.trim() != '<none>'){
-            console.log(raw.link);
             d1.innerHTML +=  `
             <div class='listItem'>Link Trigger: ${raw.link}</div>`
         }
-        easy = raw.easy?'green':'red';
-        normal = raw.normal?'green':'red';
-        hard = raw.hard?'green':'red';
-        disabled = raw.disabled?'red':'green';
+        var easy = raw.easy?'green':'red';
+        var normal = raw.normal?'green':'red';
+        var hard = raw.hard?'green':'red';
+        var disabled = raw.disabled?'red':'green';
         d1.innerHTML += `<div class='listItem'>Difficulty:&nbsp;<span class='${easy}'>Easy</span>&nbsp;&nbsp;<span class='${normal}'>Normal</span>&nbsp;&nbsp;<span class='${hard}'>Hard</span></div>`;
         d1.innerHTML += `<div class='listItem'>Disabled:&nbsp;<span class='${disabled}'>${raw.disabled?"True":"False"}</span></div>`;
-        
+        info.appendChild(d1);
+
         // Events
         var d2 = document.createElement('details');
         var s2 = document.createElement('summary');
         s2.innerHTML = `Events`;
         d2.appendChild(s2);
         d2.open = true;
+        info.appendChild(d2);
 
-        for(var i=0;i<raw.events.length;i++){
+        for(var i=0;i<(raw.events||[]).length;i++){
             var t = raw.events[i].type;
+            var def = evDef(t);
             var d = document.createElement('div');
             d.className = 'listItem';
-            d.innerHTML += `Event ${i}: ${events[t].name}`;
-            d.title = `${t}: ${events[t].description}`;
+            d.innerHTML += `Event ${i}: ${def.name}`;
+            d.title = `${t}: ${def.description}`;
             // Check if the event type has more than 2 variables in its parameter
-            if(events[t].p[0] > 0){
+            if(def.p[0] > 0){
                 d.innerHTML += ` ${raw.events[i].p[0]} ${raw.events[i].p[1]}`;
             }else{
                 d.innerHTML += ` ${raw.events[i].p[0]}`
@@ -859,32 +940,32 @@ function displayInfo(raw){
         s3.innerHTML = `Actions`;
         d3.appendChild(s3);
         d3.open = true;
-        for (var i = 0; i < raw.actions.length; i++) {
+        info.appendChild(d3);
+
+        var clickableActionIds = new Set([4, 5, 7, 80, 104, 107]);
+        for (var i = 0; i < (raw.actions||[]).length; i++) {
             var tRaw = raw.actions[i].type;
             var tNum = Number(tRaw);
-            var t = tRaw;
+            var aDef = acDef(tRaw);
             var d = document.createElement('div');
             d.className = 'listItem';
-            d.title = `${t}: ${actions[t].description}`;
+            d.title = `${tRaw}: ${aDef.description}`;
 
-            // Base label
             var labelSpan = document.createElement('span');
-            labelSpan.textContent = `Action ${i}: ${actions[t].name}`;
+            labelSpan.textContent = `Action ${i}: ${aDef.name}`;
             d.appendChild(labelSpan);
-			
-            var clickableActionIds = new Set([4, 5, 7, 80, 104, 107]);
-            for (j = 0; j < 7; j++) {
-                if (actions[t].p[j] > 0) {
+
+            for (var j = 0; j < 7; j++) {
+                if (aDef.p[j] > 0) {
                     d.appendChild(document.createTextNode(' '));
                     if (j == 6) {
                         var wpVal = raw.actions[i].p[j];
                         d.appendChild(document.createTextNode(`@${wp(wpVal)}`));
                         continue;
                     }
-            
+
                     var val = String(raw.actions[i].p[j]);
-            
-                    // Make all parameters clickable
+
                     if (clickableActionIds.has(tNum)) {
                         d.appendChild(makeTeamIdSpan(val));
                     } else {
@@ -894,22 +975,14 @@ function displayInfo(raw){
             }
             d3.appendChild(d);
         }
-        info.appendChild(d0);
-        info.appendChild(d1);
-        info.appendChild(d2);
-        info.appendChild(d3);
-		
+
     }else{
-        info.innerHTML = `
-            Variable <br> 
-            Name:&nbsp;${raw.label}<br>
-            ID:&nbsp;${raw.id}<br>
-            Initial Value:&nbsp;${raw.initValue}`;
-    
+        // Local / global variable
+        displayVariableInfo(raw, info);
     }
 }
 
-// receive nodes/edge object and generate network
+// Receive nodes/edge object and generate network
 function generateNetwork(raw) {
     var info = document.getElementById('info');
     info.innerHTML = `
@@ -925,21 +998,13 @@ function generateNetwork(raw) {
     nodesData = new vis.DataSet(nodes);
 
     const nodesFilter = (node) => {
-        /**
-         * filter flow:
-         * triggers
-         *     1 check if trigger is in filter, true -> step 3, false -> step 2
-         *     2 check if it's a neighbour of variable, true -> step 3, false -> return false
-         *     3 check if any the the trigger difficulty match the filter option, true -> return true, false -> return false
-         * variables
-         *     just check if variable is in filter
-         */
-        // triggers
+        // Triggers
         if(node.house != undefined){
             if(!nodeFilterOptions.triggers){
                 var flag = true;
                 for(var item of node.neighbour){
-                    if(nodesData.get(item).house == undefined){
+                    const nb = nodesData.get(item);
+                    if(nb && nb.house == undefined){
                         flag = false;
                         break;
                     }
@@ -980,7 +1045,7 @@ function generateNetwork(raw) {
         }
     });
 
-    // loading progress and info display
+    // Loading progress and info display
     network.on("stabilizationProgress", function (params) {
         info.innerText = "Loading: " + Math.round(params.iterations / params.total * 100) + '%\n';
         info.innerText += `Assets: \nTriggers & Variables: ${nodes.length} \nLinks: ${edges.length}`
@@ -993,14 +1058,14 @@ function generateNetwork(raw) {
 
     network.once("stabilizationIterationsDone", function () {
         
-        // info box
+        // Info box
         info.innerText = `100% Loaded. \nAssets: \nTriggers & Variables: ${nodes.length} \nLinks: ${edges.length} `;
         if(raw.warning.length>0){
             info.innerHTML += `
                 <br> <div class='yellow'> Warnings: (Check your map for potential error) </div>
                 <div> ${parseWarning(raw.warning)} </div>`;
         }
-        // populate node list
+        // Populate node list
         var nl = document.getElementById('triggerList');
         for(var i=0;i<nodes.length;i++){
             var d = document.createElement('div');
@@ -1010,7 +1075,7 @@ function generateNetwork(raw) {
             d.innerHTML = nodes[i].label;
             d.addEventListener("click",function (e){
                 displayInfo(nodesData.get(this.inner_id));
-                // only focus and select when the node is in current view
+                // Only focus and select when the node is in current view
                 if(nodesFilter(nodesData.get(this.inner_id))){
                     network.focus(this.inner_id,focusOptions);
                     network.setSelection({nodes:[this.inner_id]});
@@ -1023,75 +1088,26 @@ function generateNetwork(raw) {
     
 };
 
-/**
- * @param {[]} data, the arrays of warning message
- * @return {String} an HTML string representing the warning message
- * input should be an array consist of warning messange,
- * warning information can get complex in the future, where each array element contains type of error and the detailed information for each error
- * 
-*/ 
 function parseWarning(data){
     return data.join('<br>')
 }
 
-// code that I shamelessly copy from stack overflow
-function parseINIString(data){
-    var regex = {
-        section: /^\s*\[\s*([^\]]*)\s*\]\s*$/,
-        param: /^\s*([^=]+?)\s*=\s*(.*?)\s*$/,
-        comment: /^\s*;.*$/
-    };
-    var value = {};
-    var lines = data.split(/[\r\n]+/);
-    var section = null;
-    lines.forEach(function(line){
-        if(regex.comment.test(line)){
-            return;
-        }else if(regex.param.test(line)){
-            var match = line.match(regex.param);
-            if(section){
-                value[section][match[1]] = match[2];
-            }else{
-                value[match[1]] = match[2];
-            }
-        }else if(regex.section.test(line)){
-            var match = line.match(regex.section);
-            value[match[1]] = {};
-            section = match[1];
-        }else if(line.length == 0 && section){
-            section = null;
-        };
-    });
-    return value;
-}
-
-/**
- * 
- * @param {String} data, the INI text string to be parsed 
- * @returns {object} an object containing 3 arrays: nodes, edges and warnings
- */
 function parseText(data){
     // Store raw text for case sensitive lookups
     setMapText(data);
     config = parseINIString(data);
 	
-// nodes are treated as a map for easy access, will be convert to array during output
+    // Nodes are treated as a map for easy access, will be converted to array during output
     var nodes = new Map();
     var edges = [];
     var warning = [];
     var unique_id = new Set();
 
-    /**
-     * Relationship between Triggers and Tags is not well understood
-     * Here triggers are grouped as disjoint sets, i.e. each trigger belong to only one set.
-     * each set may have one or more tags associated with it
-     * the repeating type of a trigger will be determined by the first tags associated with its set.
-     */
-    // pre-processing
+    // Pre-processing
     disjointTrigger = {};
     triggerRef = {};
 
-    // initialize the disjoint set
+    // Initialize the disjoint set
     for(var item in config.Triggers){
         const arr = config.Triggers[item].split(',');
         if(arr[1] == '<none>'){
@@ -1102,7 +1118,7 @@ function parseText(data){
         triggerRef[item] = [];
     }
     
-    // update the triggers reference using the disjoint set
+    // Update the triggers reference using the disjoint set
     for(var item in config.Tags){
         const arr = config.Tags[item].split(',');
         const rep = findRep(arr[2]);
@@ -1113,12 +1129,12 @@ function parseText(data){
         }
     }
 
-    // read trigger
+    // Read trigger
     for(var item in config.Triggers){
         const arr = config.Triggers[item].split(',');
         var obj = {};
 
-        // trigger property
+        // Trigger property
         obj.id = item;
         obj.label = arr[2];
         obj.house = arr[0];             
@@ -1127,21 +1143,26 @@ function parseText(data){
         obj.hard = parseInt(arr[6]);
         obj.disabled = parseInt(arr[3]);
         obj.neighbour = new Set();
-        // check if the trigger has any associated tags
+        // Check if the trigger has any associated tags
         const rep = findRep(item);
         if(triggerRef[rep].length == 0){
             warning.push(`Trigger ${item} doesn't have any tags!`)
             continue;
         }
-        // associated the repeating type with the first tag
+        // Associated the persistence type with the first tag
         obj.tags = triggerRef[rep];
         obj.repeat = parseInt(config.Tags[obj.tags[0]].split(',')[0]);
+        if(obj.repeat == 1){
+            obj.label += ' <b>\u2609</b>'; // Persistence 1 - One Time AND
+        }else if(obj.repeat >= 2){
+            obj.label += ' <b>\u267E</b>'; // Persistence 2 - Repeating OR
+        }
         obj.link = arr[1];
         if(obj.link.trim() != '<none>'){
             edges.push({from: obj.id, to: obj.link, arrows: "to;from", color: getTriggerColor('link')});
         }
 
-        // parse objects and events
+        // Parse objects and events
         try{
             obj.events = parseEvents(config.Events[obj.id],obj.id);
             obj.actions = parseActions(config.Actions[obj.id],obj.id);
@@ -1150,7 +1171,7 @@ function parseText(data){
             console.log(error);
         }
 
-        // customized nodes property
+        // Customized nodes property
         obj.shape = "box";
         obj.mass = 2;
         if(obj.disabled){
@@ -1179,13 +1200,23 @@ function parseText(data){
             }
         );
     }
-   // pre-processing: storing neighbour in nodes
+
+    // Only link IDs that actually resolve to a node. An edge (arrow) can point at something that never made it into a node
+    const danglingRefs = new Set();
     for(var i=0;i<edges.length;i++){
-        try{
-            nodes.get(edges[i].from).neighbour.add(edges[i].to);
-            nodes.get(edges[i].to).neighbour.add(edges[i].from);
-        }catch{
-            continue;
+        const from = nodes.get(edges[i].from);
+        const to   = nodes.get(edges[i].to);
+        if(!from) danglingRefs.add(edges[i].from);
+        if(!to)   danglingRefs.add(edges[i].to);
+        if(!from || !to) continue;
+        from.neighbour.add(edges[i].to);
+        to.neighbour.add(edges[i].from);
+    }
+    for(const id of danglingRefs){
+        if(/^L\d+$/.test(id)){
+            warning.push(`Local variable ${id.slice(1)} is used but not declared in [VariableNames]!`);
+        }else{
+            warning.push(`Something references ${id}, which is not a trigger in this map!`);
         }
     }
     nodes = Array.from(nodes.values());
@@ -1195,7 +1226,7 @@ function parseText(data){
     result = {nodes, edges, warning};
     return result;
     
-    // disjoint set find representative for element
+    // Disjoint set find representative for element
     function findRep(id){
         if(disjointTrigger[id]!=id){
             disjointTrigger[id] = disjointTrigger[disjointTrigger[id]];
@@ -1245,13 +1276,13 @@ function parseText(data){
                     addGV(obj.p[1]);
                     break;
             }
-            // just in case there are some extra parameters left behind, break the loop before those can be parse as a different actions
+            // Break the loop before those can be parsed as different actions
             if(actions.length == n) break;
         }
         return actions;
     }
 
-    // events parsing
+    // Parse Events
     function parseEvents(str,parent_id){
         var arr = str.split(',');
         var events = [];
@@ -1267,20 +1298,20 @@ function parseText(data){
                 obj.p = [arr[i+2]];
             }
             switch(obj.type){
-                // local variable: set
+                // Local Variable: SET
                 case 36:
                     edges.push({from: 'L' + obj.p[0], to: parent_id, arrows: "to", color: getTriggerColor('enable'), dashes: true});
                     break;
-                // local variable: set
+                // Local Variable: SET
                 case 37:
                     edges.push({from: 'L' + obj.p[0], to: parent_id, arrows: "to", color: getTriggerColor('disable'), dashes: true});
                     break;
-                // global variable: clear
+                // Global Variable: CLEAR
                 case 27:
                     edges.push({from: 'G' + obj.p[0], to: parent_id, arrows: "to", color: getTriggerColor('enable'), dashes: true});
                     addGV(obj.p[0]);
                     break;
-                // global variable: clear
+                // Global Variable: CLEAR
                 case 28:
                     edges.push({from: 'G' + obj.p[0], to: parent_id, arrows: "to", color: getTriggerColor('disable'), dashes: true});
                     addGV(obj.p[0]);
@@ -1291,10 +1322,10 @@ function parseText(data){
         return events;
     }
 
-    // global variable helper function
+    // Global Variable helper function
     function addGV(num) {
         if (!unique_id.has('G' + num)) {
-            const localColor = getTriggerColor('global'); // uses --variable-global or --variable-local
+            const localColor = getTriggerColor('global');
             nodes.set(
                 'G' + num,
                 {
@@ -1314,24 +1345,7 @@ function parseText(data){
     }
 }
 
-function bind_coll(){
-    var coll = document.getElementsByClassName("collapsible");
-
-    for (var i = 0; i < coll.length; i++) {
-        coll[i].addEventListener("click", function() {
-            this.classList.toggle("active");
-            var content = this.nextElementSibling;
-            if (content.style.maxHeight != '0px'){
-                content.style.maxHeight = '0px';
-            } else {
-                content.style.maxHeight = content.scrollHeight + "px";
-            }
-        });
-        
-    }
-}
-
-// Convert alphabetic waypoint values to numbers
+// Convert base-26 alphabetic waypoint values to numbers
 function wp(str){
     const alp = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     var r = 0;
