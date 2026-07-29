@@ -48,7 +48,6 @@ function parseIni(text) {
         cur.entries.push({ key: key, value: value, line: i + 1 });
         cur.obj[key] = value;
     }
-
     return sections;
 }
 
@@ -205,10 +204,53 @@ function showteamInfoRaw(teamId, anchorEvent) {
   if (closeBtn) closeBtn.addEventListener('click', hideteamInfo);
 
   const rect = el.getBoundingClientRect();
-  el.style.left = `${Math.max(0, (window.innerWidth - rect.width) / 2)}px`;
-  el.style.top = `${Math.max(0, (window.innerHeight - rect.height) / 2)}px`;
+  const pos = readTeamPanelPos() || centreTeamPanel(rect);
+  const safe = clampPanelToViewport(pos.left, pos.top, rect);
+  el.style.left = `${safe.left}px`;
+  el.style.top = `${safe.top}px`;
 
-  makeDraggable(el, '.peek-header');
+  // Double click the header to reset its position to default
+  const header = el.querySelector('.peek-header');
+  if (header) header.addEventListener('dblclick', function (e) {
+    if (e.target.closest('.peek-close')) return;
+    const c = centreTeamPanel(el.getBoundingClientRect());
+    el.style.left = `${c.left}px`;
+    el.style.top = `${c.top}px`;
+    clearTeamPanelPos();
+  });
+
+  makeDraggable(el, '.peek-header', saveTeamPanelPos);
+}
+
+const TEAM_PANEL_POS = 'teamPanelPos';
+
+function centreTeamPanel(rect) {
+  return {
+    left: Math.max(0, (window.innerWidth - rect.width) / 2),
+    top: Math.max(0, (window.innerHeight - rect.height) / 2)
+  };
+}
+
+function clampPanelToViewport(left, top, rect) {
+  return {
+    left: Math.round(Math.max(0, Math.min(left, Math.max(0, window.innerWidth - rect.width)))),
+    top: Math.round(Math.max(0, Math.min(top, Math.max(0, window.innerHeight - rect.height))))
+  };
+}
+
+function readTeamPanelPos() {
+  if (typeof readLayout !== 'function') return null;
+  const p = readLayout()[TEAM_PANEL_POS];
+  return (p && Number.isFinite(p.left) && Number.isFinite(p.top)) ? p : null;
+}
+
+function saveTeamPanelPos(left, top) {
+  if (typeof writeLayout !== 'function') return;
+  writeLayout({ [TEAM_PANEL_POS]: { left: Math.round(left), top: Math.round(top) } });
+}
+
+function clearTeamPanelPos() {
+  if (typeof clearLayout === 'function') clearLayout([TEAM_PANEL_POS]);
 }
 
 function hideteamInfo() {
@@ -216,36 +258,50 @@ function hideteamInfo() {
   if (el) el.remove();
 }
 
-function makeDraggable(containerEl, handleSelector) {
+function makeDraggable(containerEl, handleSelector, onDragEnd) {
   const handle = containerEl.querySelector(handleSelector) || containerEl;
   let sx = 0, sy = 0, ox = 0, oy = 0, down = false;
 
+  const point = (e) => (e.touches && e.touches[0]) ? e.touches[0] : e;
+
+  const onMove = (e) => {
+    if (!down) return;
+    const p = point(e);
+    containerEl.style.left = (ox + (p.clientX - sx)) + "px";
+    containerEl.style.top  = (oy + (p.clientY - sy)) + "px";
+  };
+
+  const onUp = () => {
+    if (!down) return;
+    down = false;
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', onUp);
+    window.removeEventListener('touchmove', onMove);
+    window.removeEventListener('touchend', onUp);
+    if (typeof onDragEnd === 'function') {
+      const r = containerEl.getBoundingClientRect();
+      onDragEnd(r.left, r.top);
+    }
+  };
+
   const onDown = (e) => {
+    if (e.target && e.target.closest && e.target.closest('.peek-close')) return;
     down = true;
     const rect = containerEl.getBoundingClientRect();
     ox = rect.left;
     oy = rect.top;
-    sx = (e.touches ? e.touches[0].clientX : e.clientX);
-    sy = (e.touches ? e.touches[0].clientY : e.clientY);
+    const p = point(e);
+    sx = p.clientX;
+    sy = p.clientY;
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('touchend', onUp);
     e.preventDefault();
   };
-  const onMove = (e) => {
-    if (!down) return;
-    const cx = (e.touches ? e.touches[0].clientX : e.clientX);
-    const cy = (e.touches ? e.touches[0].clientY : e.clientY);
-    containerEl.style.left = (ox + (cx - sx)) + "px";
-    containerEl.style.top  = (oy + (cy - sy)) + "px";
-  };
-  const onUp = () => { down = false; };
 
   handle.addEventListener('mousedown', onDown);
-  window.addEventListener('mousemove', onMove);
-  window.addEventListener('mouseup', onUp);
-
-  // touch (?)
-  handle.addEventListener('touchstart', onDown, {passive:false});
-  window.addEventListener('touchmove', onMove, {passive:false});
-  window.addEventListener('touchend', onUp);
+  handle.addEventListener('touchstart', onDown, { passive: false });
 }
 
 // Clickable IDs
@@ -702,9 +758,7 @@ function renderWelcomeNetwork() {
     const container = document.getElementById('nodeGraph');
     if (!container) return;
 
-    if (window.network && typeof window.network.destroy === 'function') {
-        try { window.network.destroy(); } catch (e) { /* nothing to destroy */ }
-    }
+    destroyNetwork();
 
     window.network = new vis.Network(
         container,
@@ -774,52 +828,101 @@ fadata.send();
 var events = [];
 var actions = [];
 
+function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, function(c){
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+}
+
+function destroyNetwork(){
+    if(window.network && typeof window.network.destroy === 'function'){
+        try{ window.network.destroy(); }catch(e){ /* already torn down */ }
+    }
+    window.network = undefined;
+}
+
+function resetMapFileInput(){
+    var el = document.getElementById('mapFileInput');
+    if(el) el.value = '';
+}
+
+function loadMapFile(file){
+    if(!file) return;
+
+    var info = document.getElementById('info');
+    var reader = new FileReader();
+
+    reader.onerror = function(error){
+        console.log(error);
+        info.innerHTML = "<div class='yellow'>Could not read that file.</div>";
+        resetMapFileInput();
+    };
+
+    reader.onload = function(e){
+        document.getElementById('searchMenu').value = '';
+        info.innerHTML = 'File detected, attempting to load...';
+
+        var stage = 'parse';
+        try{
+            destroyNetwork();
+            raw = parseText(e.target.result);
+            stage = 'graph';
+            generateNetwork(raw);
+        }catch(error){
+            console.log(error);
+            raw = undefined;
+            info.innerHTML = `
+                <div class='yellow'>${stage === 'parse'
+                    ? 'Could not parse that map file.'
+                    : 'Could not generate the network graph.'}</div>
+                <div>${escapeHtml(error && error.message ? error.message : error)}</div>
+                <div>See the browser console for the full error.</div>`;
+            if(typeof renderWelcomeNetwork === 'function') renderWelcomeNetwork();
+        }finally{
+            resetMapFileInput();
+        }
+    };
+
+    reader.readAsText(file, 'UTF-8');
+}
+
 window.onload = function() {
     document.getElementById('searchMenu').value = '';
     var mapFileInput = document.getElementById('mapFileInput');
 
     mapFileInput.addEventListener('change', function(e) {
-        var file = mapFileInput.files[0];
+        loadMapFile(mapFileInput.files[0]);
+    });
+}
 
-        var reader = new FileReader();
-        reader.onload = function(e) {
-            document.getElementById('searchMenu').value = '';
-            network.destroy();
-            var info = document.getElementById('info');
-            info.innerHTML = 'File detected, attempting to load...';
-            try{
-                raw = parseText(e.target.result);
-                try{
-                    generateNetwork(raw);
-                }catch(error){
-                    alert('Unable to generate network graph!');
-                    console.log(error);
-                    info.innerHTML = 'File loading failed.';
-                }
-            }catch(error){
-                alert('Map file parse Error!');
-                console.log(error);
-                info.innerHTML = 'File loading failed.';
-            } 
-        }
-        reader.readAsText(file, 'UTF-8');
-        
-        reader.onerror = error=>console.log(error);
-	});
+// Drag and drop
+var dragDepth = 0;
+
+function setDropHighlight(on){
+    if(container) container.classList.toggle('drag-over', on);
 }
- 
-container.ondragover = function(e){
+
+window.addEventListener('dragenter', function(e){
     e.preventDefault();
-};
-container.ondrop = function(e) {
-    
-    var mapFileInput = document.getElementById('mapFileInput');
-    mapFileInput.files = e.dataTransfer.files;
-    const event = new Event('change');
-    mapFileInput.dispatchEvent(event);
+    dragDepth++;
+    setDropHighlight(true);
+});
+window.addEventListener('dragover', function(e){
     e.preventDefault();
-    
-}
+});
+window.addEventListener('dragleave', function(e){
+    if(--dragDepth <= 0){
+        dragDepth = 0;
+        setDropHighlight(false);
+    }
+});
+window.addEventListener('drop', function(e){
+    e.preventDefault();
+    dragDepth = 0;
+    setDropHighlight(false);
+    if(!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+    loadMapFile(e.dataTransfer.files[0]);
+});
 
 // Search filter function
 function searchFilterFunc(){
@@ -838,7 +941,6 @@ function searchFilterFunc(){
             nl[i].style.display = "none";
         }
     }
-    
 }
 
 function displayInfo(raw){
@@ -975,7 +1077,6 @@ function displayInfo(raw){
             }
             d3.appendChild(d);
         }
-
     }else{
         // Local / global variable
         displayVariableInfo(raw, info);
@@ -1014,9 +1115,7 @@ function generateNetwork(raw) {
             return (node.easy && nodeFilterOptions.easy) || (node.normal && nodeFilterOptions.normal) || (node.hard && nodeFilterOptions.hard);
         }else{
             return nodeFilterOptions.variables;
-
         }
-        
     };
     nodesView = new vis.DataView(nodesData,{filter:nodesFilter});
    
@@ -1085,7 +1184,6 @@ function generateNetwork(raw) {
             nl.appendChild(d); 
         }
     });
-    
 };
 
 function parseWarning(data){
@@ -1235,6 +1333,7 @@ function parseText(data){
             return id;
         }
     }
+	
     // Parse Actions
     function parseActions(str,parent_id){
         var arr = str.split(',');

@@ -117,6 +117,12 @@ body.light-mode #mapFileName {
     border-right: none;
     border-bottom: none;
 }
+
+#nodeGraph.drag-over {
+    outline: 2px dashed var(--color-accent);
+    outline-offset: -8px;
+    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
 .right-panel {
     display: flex;
     flex-direction: column;
@@ -382,6 +388,10 @@ body.light-mode .listItem:hover {
 .yellow { color: goldenrod; font-weight: bold; }
 .red { color: red; text-decoration: line-through; font-weight: bold; }
 
+body.dragging {
+    user-select: none;
+    -webkit-user-select: none;
+}
 .resizer {
     width: 5px;
     min-width: 5px;
@@ -501,7 +511,7 @@ details[open] > summary { background: #666; }
     <div class="resizer" id="dragHandle"></div>
     <div class="right-panel">
         <div id="info">
-            Welcome to the trigger analyzer!<br><br>
+            Welcome to the Trigger Analyzer!<br><br>
             Start by uploading a Red Alert 2 compatible *.map, *.yrm, or *.mpr format map file.
         </div>
 	<div class="horizontal-resizer" id="infoResizer"></div>
@@ -569,73 +579,105 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 
+const LAYOUT_KEY = 'layout';
+
+function readLayout() {
+    try { return JSON.parse(localStorage.getItem(LAYOUT_KEY)) || {}; }
+    catch (e) { return {}; }
+}
+function writeLayout(patch) {
+    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(Object.assign(readLayout(), patch))); }
+    catch (e) {}
+}
+function clearLayout(keys) {
+    const saved = readLayout();
+    keys.forEach(k => delete saved[k]);
+    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(saved)); } catch (e) {}
+}
+
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
+
+function applyGraphSplit(pct) {
+    pct = clamp(Number(pct), 15, 85);
+    document.getElementById('nodeGraph').style.width = pct + '%';
+    document.querySelector('.right-panel').style.width = (100 - pct) + '%';
+    return pct;
+}
+
+function applyInfoSplit(pct) {
+    pct = clamp(Number(pct), 10, 90);
+    document.getElementById('info').style.height = pct + '%';
+    document.getElementById('triggerList').style.height = (100 - pct) + '%';
+    return pct;
+}
+
+function resetGraphSplit() {
+    document.getElementById('nodeGraph').style.width = '';
+    document.querySelector('.right-panel').style.width = '';
+    clearLayout(['graphSplit']);
+}
+
+function resetInfoSplit() {
+    document.getElementById('info').style.height = '';
+    document.getElementById('triggerList').style.height = '';
+    clearLayout(['infoSplit']);
+}
+
+(function restoreLayout() {
+    const saved = readLayout();
+    if (Number.isFinite(saved.graphSplit)) applyGraphSplit(saved.graphSplit);
+    if (Number.isFinite(saved.infoSplit))  applyInfoSplit(saved.infoSplit);
+})();
+
 document.addEventListener('DOMContentLoaded', function () {
-    // Node Graph resize bar
-    const resizer = document.getElementById('dragHandle');
-    const nodeGraph = document.getElementById('nodeGraph');
-    const rightPanel = document.querySelector('.right-panel');
+    const resizer      = document.getElementById('dragHandle');
+    const infoResizer  = document.getElementById('infoResizer');
+    const rightPanel   = document.querySelector('.right-panel');
+    const content      = document.querySelector('.content');
 
-    // Trigger Info resize bar
-    const infoBox = document.getElementById('info');
-    const triggerList = document.getElementById('triggerList');
-    const infoResizer = document.getElementById('infoResizer');
-    const search_menu = document.getElementById('searchMenu')
-
-    let isDragging = false;
+    let isDragging     = false;
     let isDraggingInfo = false;
+    let graphSplit     = null;
+    let infoSplit      = null;
 
-    resizer.addEventListener('mousedown', function (e) {
-        isDragging = true;
-        document.body.style.cursor = 'col-resize';
-        e.preventDefault();
-    });
-    
-    infoResizer.addEventListener('mousedown', function (e) {
-        isDraggingInfo = true;
-        document.body.style.cursor = 'row-resize';
-        e.preventDefault();
-    });
+    function beginDrag(which) {
+        isDragging     = which === 'graph';
+        isDraggingInfo = which === 'info';
+        document.body.classList.add('dragging');
+        document.body.style.cursor = which === 'graph' ? 'col-resize' : 'row-resize';
+    }
+
+    function endDrag() {
+        if (!isDragging && !isDraggingInfo) return;
+        if (isDragging && graphSplit !== null) writeLayout({ graphSplit: graphSplit });
+        if (isDraggingInfo && infoSplit !== null) writeLayout({ infoSplit: infoSplit });
+        isDragging = isDraggingInfo = false;
+        document.body.classList.remove('dragging');
+        document.body.style.cursor = '';
+        if (window.network && typeof window.network.redraw === 'function') window.network.redraw();
+    }
+
+    resizer.addEventListener('mousedown', e => { beginDrag('graph'); e.preventDefault(); });
+    infoResizer.addEventListener('mousedown', e => { beginDrag('info'); e.preventDefault(); });
+
+    // Double click a divider to reset its position to default
+    resizer.addEventListener('dblclick', resetGraphSplit);
+    infoResizer.addEventListener('dblclick', resetInfoSplit);
 
     document.addEventListener('mousemove', function (e) {
         if (isDragging) {
-            const container = document.querySelector('.content');
-            const totalWidth = container.getBoundingClientRect().width;
-            let newLeftWidth = e.clientX - container.getBoundingClientRect().left;
-            // Limit sizes
-            const minLeft = 200;
-            const maxLeft = totalWidth - 200;
-            newLeftWidth = Math.max(minLeft, Math.min(newLeftWidth, maxLeft));
-            const leftPercent = (newLeftWidth / totalWidth) * 100;
-            const rightPercent = 100 - leftPercent;
-            nodeGraph.style.width = `${leftPercent}%`;
-            rightPanel.style.width = `${rightPercent}%`;
-	}
-	else if (isDraggingInfo) {
-            const totalHeight = rightPanel.getBoundingClientRect().height;
-	    let newUpHeight = e.clientY - rightPanel.getBoundingClientRect().top;
-	    // limit sizes
-	    const minUp = 100;
-            const maxUp = totalHeight - 100;
-	    newUpHeight = Math.max(minUp, Math.min(newUpHeight, maxUp));
-            const upPercent = (newUpHeight / totalHeight) * 100;
-            const downPercent = 100 - upPercent;
-            infoBox.style.height = `${upPercent}%`;
-            triggerList.style.height = `${downPercent}%`;
-	}
-	else return
+            const rect = content.getBoundingClientRect();
+            const left = clamp(e.clientX - rect.left, 200, rect.width - 200);
+            graphSplit = applyGraphSplit((left / rect.width) * 100);
+        } else if (isDraggingInfo) {
+            const rect = rightPanel.getBoundingClientRect();
+            const up = clamp(e.clientY - rect.top, 100, rect.height - 100);
+            infoSplit = applyInfoSplit((up / rect.height) * 100);
+        }
     });
 
-    document.addEventListener('mouseup', function () {
-        if (isDraggingInfo) {
-            isDraggingInfo = false;
-            document.body.style.cursor = '';
-        }
-        else if (isDragging) {
-            isDragging = false;
-            document.body.style.cursor = '';
-        }
-	else return
-    });
+    document.addEventListener('mouseup', endDrag);
+    window.addEventListener('blur', endDrag);
 });
 </script>
 
