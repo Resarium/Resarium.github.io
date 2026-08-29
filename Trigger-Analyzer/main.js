@@ -1247,6 +1247,7 @@ function loadMapFile(file){
 
     reader.onerror = function(error){
         console.log(error);
+        IssuesPanel.clear();
         info.innerHTML = "<div class='yellow'>Could not read that file.</div>";
         resetMapFileInput();
     };
@@ -1254,6 +1255,7 @@ function loadMapFile(file){
     reader.onload = function(e){
         document.getElementById('searchMenu').value = '';
         info.innerHTML = 'File detected, attempting to load...';
+        IssuesPanel.clear();
 
         var stage = 'parse';
         try{
@@ -1264,6 +1266,7 @@ function loadMapFile(file){
         }catch(error){
             console.log(error);
             raw = undefined;
+            IssuesPanel.clear();
             info.innerHTML = `
                 <div class='yellow'>${stage === 'parse'
                     ? 'Could not parse that map file.'
@@ -1479,11 +1482,9 @@ function displayInfo(raw){
 // Receive nodes/edge object and generate network
 function generateNetwork(raw) {
     var info = document.getElementById('info');
-    info.innerHTML = `
-    Parse complete, generating network graph. <br> 
-    <div class='yellow'> Warnings: </div>
-    <div> ${parseWarning(raw.warning)} </div>`;
-    var warningText = parseWarning(raw.warning);
+    IssuesPanel.set(raw.warning);
+    var warningText = IssuesPanel.summaryHtml();
+    info.innerHTML = `Parse complete, generating network graph.<br>${warningText}`;
     var nodes = raw.nodes;
     var edges = raw.edges;
     const nodes_index = {};
@@ -1532,12 +1533,16 @@ function generateNetwork(raw) {
     network = new vis.Network(container, data, getThemedNetworkOptions());
     NeighborhoodFocus.attach(network, nodesData, edgesData);
 
+    const overviewHtml = () =>
+        `Assets:<br>Triggers &amp; Variables: ${nodes.length}<br>Links: ${edges.length}`
+        + (warningText ? `<br>${warningText}` : '');
+
     network.on("click", function (params) {
         if(params.nodes.length > 0){
             const n_id = params.nodes[0];
             displayInfo(nodesView.get(n_id));
         }else if(params.nodes.length == 0){
-            displayInfo(warningText);
+            displayInfo(overviewHtml());
         }
     });
 
@@ -1551,22 +1556,14 @@ function generateNetwork(raw) {
     network.on("stabilizationProgress", function (params) {
         info.innerText = "Loading: " + Math.round(params.iterations / params.total * 100) + '%\n';
         info.innerText += `Assets: \nTriggers & Variables: ${nodes.length} \nLinks: ${edges.length}`
-        if(raw.warning.length > 0){
-            info.innerHTML += `
-                <br> <div class='yellow'> Warnings: (Check your map for potential error)</div>
-                <div> ${parseWarning(raw.warning)} </div>`;
-        }
+        if(warningText) info.innerHTML += `<br>${warningText}`;
     });
 
     network.once("stabilizationIterationsDone", function () {
         
         // Info box
         info.innerText = `100% Loaded. \nAssets: \nTriggers & Variables: ${nodes.length} \nLinks: ${edges.length} `;
-        if(raw.warning.length>0){
-            info.innerHTML += `
-                <br> <div class='yellow'> Warnings: (Check your map for potential error) </div>
-                <div> ${parseWarning(raw.warning)} </div>`;
-        }
+        if(warningText) info.innerHTML += `<br>${warningText}`;
         // Populate node list
         var nl = document.getElementById('triggerList');
         for(var i=0;i<nodes.length;i++){
@@ -1591,8 +1588,333 @@ function generateNetwork(raw) {
     });
 };
 
+// =========================================================
+//  Issues
+//  Record every problem found during parsing
+// =========================================================
+
+const ISSUE_TYPES = {
+    'dangling-ref':        { severity: 'error', group: 'Broken references' },
+    'duplicate-id':        { severity: 'error', group: 'Duplicate trigger IDs' },
+    'parse-error':         { severity: 'error', group: 'Malformed events or actions' },
+    'orphan-tag':          { severity: 'warning', group: 'Tags without a trigger' },
+    'undeclared-variable': { severity: 'warning', group: 'Undeclared local variables' },
+	'no-triggers':         { severity: 'warning', group: 'Map structure' },
+    'no-tags':             { severity: 'warning', group: 'Triggers without a tag' }
+};
+
+var issueSeq = 0;
+
+function makeIssue(kind, message, target, note){
+    const def = ISSUE_TYPES[kind] || { severity: 'warning', group: 'Other' };
+    return {
+        uid:      'issue-' + (++issueSeq),
+        kind:     kind,
+        severity: def.severity,
+        group:    def.group,
+        message:  String(message),
+        target:   target || null,
+        note:     note || ''
+    };
+}
+
+// =========================================================
+//  Issues panel
+//  Collapsible list with a counter badge
+// =========================================================
+var IssuesPanel = (function () {
+
+    var issues = [];
+    var currentUid = null;
+    var statusTimer = null;
+
+    const el      = (id) => document.getElementById(id);
+    const panel   = () => el('issuesPanel');
+    const button  = () => el('btnIssues');
+    const badge   = () => el('issuesBadge');
+    const listEl  = () => el('issuesList');
+    const countEl = () => el('issuesCount');
+    const footEl  = () => el('issuesStatus');
+
+    const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+
+    function rememberOpen(on){
+        try { if (typeof writeLayout === 'function') writeLayout({ issuesOpen: !!on }); } catch (e) {}
+    }
+    function wasOpen(){
+        try { return typeof readLayout === 'function' && readLayout().issuesOpen === true; }
+        catch (e) { return false; }
+    }
+
+    function normalise(w){
+        if (!w) return null;
+        if (typeof w === 'string') return makeIssue('other', w, null);
+        return w;
+    }
+
+    function tally(){
+        var errors = 0, warnings = 0;
+        for (var i = 0; i < issues.length; i++){
+            if (issues[i].severity === 'error') errors++; else warnings++;
+        }
+        return { errors: errors, warnings: warnings, total: issues.length };
+    }
+
+    function describe(t){
+        if (!t.total) return 'No issues';
+        var parts = [];
+        if (t.errors)   parts.push(plural(t.errors, 'error'));
+        if (t.warnings) parts.push(plural(t.warnings, 'warning'));
+        return parts.join(', ');
+    }
+
+    function updateBadge(){
+        var b = badge(), btn = button();
+        if (!b || !btn) return;
+        var t = tally();
+        b.textContent = t.total > 99 ? '99+' : String(t.total);
+        b.hidden = t.total === 0;
+        btn.classList.toggle('has-errors', t.errors > 0);
+        btn.classList.toggle('has-warnings', t.errors === 0 && t.warnings > 0);
+        btn.setAttribute('title', t.total ? 'Issues: ' + describe(t) : 'Issues: none found');
+    }
+
+    function say(msg){
+        var f = footEl();
+        if (!f) return;
+        clearTimeout(statusTimer);
+        f.textContent = msg || '';
+        if (msg) statusTimer = setTimeout(function(){ f.textContent = ''; }, 6000);
+    }
+
+    function markCurrent(uid){
+        currentUid = uid;
+        var rows = listEl() ? listEl().querySelectorAll('.issue-row') : [];
+        for (var i = 0; i < rows.length; i++){
+            rows[i].classList.toggle('is-current', rows[i].dataset.uid === uid);
+        }
+    }
+
+    // Select and center the trigger an issue points at, if possible
+    function reveal(issue){
+        markCurrent(issue.uid);
+        var id = issue.target;
+        if (!id) return;
+
+        if (typeof nodesData === 'undefined' || !nodesData){ say('No graph is loaded.'); return; }
+        var node = nodesData.get(id);
+        if (!node){ say(id + ' is no longer in the graph.'); return; }
+
+        if (typeof displayInfo === 'function') displayInfo(node);
+
+        var visible = (typeof nodesView !== 'undefined' && nodesView) ? !!nodesView.get(id) : true;
+        if (!visible){
+            say(id + ' is hidden by the current filters, so only its details are shown.');
+            return;
+        }
+        if (window.network){
+            window.network.focus(id, focusOptions);
+            window.network.setSelection({ nodes: [id] });
+            // setSelection fires no event, so run the focus pass by hand
+            if (window.NeighborhoodFocus) window.NeighborhoodFocus.apply();
+        }
+        say('');
+    }
+
+    function row(issue){
+        var r = document.createElement('div');
+        r.className = 'issue-row ' + (issue.severity === 'error' ? 'is-error' : 'is-warning');
+        r.dataset.uid = issue.uid;
+        if (issue.uid === currentUid) r.classList.add('is-current');
+
+        var text = document.createElement('span');
+        text.className = 'issue-text';
+        text.textContent = issue.message;
+        r.appendChild(text);
+
+        if (issue.target){
+            var go = document.createElement('span');
+            go.className = 'issue-goto';
+            go.textContent = '\u2192 ' + issue.target;
+            r.appendChild(go);
+
+            r.classList.add('is-clickable');
+            r.tabIndex = 0;
+            r.setAttribute('role', 'button');
+            r.setAttribute('title', 'Show trigger ' + issue.target);
+            r.addEventListener('click', function(){ reveal(issue); });
+            r.addEventListener('keydown', function(e){
+                if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); reveal(issue); }
+            });
+        } else {
+            r.classList.add('is-inert');
+            if (issue.note) r.setAttribute('title', issue.note);
+        }
+        return r;
+    }
+
+    function render(){
+        var body = listEl();
+        if (!body) return;
+        body.innerHTML = '';
+
+        var t = tally();
+        if (countEl()) countEl().textContent = describe(t);
+
+        if (!issues.length){
+            var empty = document.createElement('div');
+            empty.className = 'issues-empty';
+            empty.textContent = window.raw
+                ? 'Everything is fine :)'
+                : 'Load a map to check it for problems.';
+            body.appendChild(empty);
+            return;
+        }
+
+        // One collapsible group per problem type, errors first
+        var groups = new Map();
+        for (var i = 0; i < issues.length; i++){
+            var g = issues[i].group;
+            if (!groups.has(g)) groups.set(g, []);
+            groups.get(g).push(issues[i]);
+        }
+        var ordered = Array.from(groups.entries()).sort(function(a, b){
+            var sev = function(entry){ return entry[1][0].severity === 'error' ? 0 : 1; };
+            return sev(a) - sev(b);
+        });
+
+        for (var j = 0; j < ordered.length; j++){
+            var name = ordered[j][0], items = ordered[j][1];
+            var group = document.createElement('details');
+            group.className = 'issues-group';
+            group.open = items.length <= 20;   // keep very long groups folded
+
+            var head = document.createElement('summary');
+            head.textContent = name + ' ';
+            var badgeSpan = document.createElement('span');
+            badgeSpan.className = 'issues-group-count';
+            badgeSpan.textContent = items.length;
+            head.appendChild(badgeSpan);
+            group.appendChild(head);
+
+            for (var k = 0; k < items.length; k++) group.appendChild(row(items[k]));
+            body.appendChild(group);
+        }
+    }
+
+    // Keep the panel pinned under its toolbar button
+    function anchor(){
+        var p = panel(), btn = button();
+        if (!p || !btn || p.hidden) return;
+        var r = btn.getBoundingClientRect();
+        var w = p.offsetWidth;
+        p.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+        p.style.top  = (r.bottom + 6) + 'px';
+        p.style.maxHeight = Math.max(160, window.innerHeight - r.bottom - 24) + 'px';
+    }
+
+    function open(){
+        var p = panel(), btn = button();
+        if (!p) return;
+        p.hidden = false;
+        anchor();
+        if (btn){ btn.classList.add('is-active'); btn.setAttribute('aria-expanded', 'true'); }
+        rememberOpen(true);
+    }
+
+    function close(){
+        var p = panel(), btn = button();
+        if (!p) return;
+        p.hidden = true;
+        if (btn){ btn.classList.remove('is-active'); btn.setAttribute('aria-expanded', 'false'); }
+        rememberOpen(false);
+    }
+
+    function toggle(){
+        var p = panel();
+        if (!p) return;
+        if (p.hidden) open(); else close();
+    }
+
+    function set(list){
+        issues = (list || []).map(normalise).filter(Boolean);
+        currentUid = null;
+        say('');
+        updateBadge();
+        render();
+        anchor();
+    }
+
+    function clear(){ set([]); }
+
+    function summaryHtml(){
+        var t = tally();
+        if (!t.total) return '';
+        return '<div class="issues-summary" data-open-issues role="button" tabindex="0"'
+             + ' title="Open the Issues panel">&#9888; ' + describe(t)
+             + ' &mdash; open the Issues panel</div>';
+    }
+
+    function init(){
+        var btn = button(), p = panel();
+        if (!btn || !p) return;
+
+        btn.addEventListener('click', toggle);
+
+        var closeBtn = el('issuesClose');
+        if (closeBtn) closeBtn.addEventListener('click', close);
+
+        document.addEventListener('keydown', function(e){
+            if (e.key === 'Escape' && !p.hidden) close();
+        });
+        window.addEventListener('resize', anchor);
+
+        // The summary line in the info box reopens the panel
+        var info = el('info');
+        if (info){
+            info.addEventListener('click', function(e){
+                if (e.target.closest && e.target.closest('[data-open-issues]')) open();
+            });
+            info.addEventListener('keydown', function(e){
+                if ((e.key === 'Enter' || e.key === ' ')
+                    && e.target.closest && e.target.closest('[data-open-issues]')){
+                    e.preventDefault();
+                    open();
+                }
+            });
+        }
+
+        updateBadge();
+        render();
+        if (wasOpen()) open();
+    }
+
+    return {
+        init: init,
+        set: set,
+        clear: clear,
+        open: open,
+        close: close,
+        toggle: toggle,
+        reveal: reveal,
+        summaryHtml: summaryHtml,
+        count: function(){ return tally(); },
+        all: function(){ return issues.slice(); }
+    };
+})();
+
+window.IssuesPanel = IssuesPanel;
+
+if (document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', IssuesPanel.init);
+} else {
+    IssuesPanel.init();
+}
+
 function parseWarning(data){
-    return data.join('<br>')
+    return (data || []).map(function(w){
+        return escapeHtml(typeof w === 'string' ? w : (w && w.message) || '');
+    }).join('<br>');
 }
 
 function parseText(data){
@@ -1626,7 +1948,12 @@ function parseText(data){
         const arr = config.Tags[item].split(',');
         const rep = findRep(arr[2]);
         if(triggerRef[rep] == undefined){
-            warning.push(`Tag ${item} refer to a none existing trigger!`);
+            warning.push(makeIssue(
+                'orphan-tag',
+                `Tag ${item} points at trigger ${arr[2]}, which does not exist.`,
+                null,
+                'That trigger is missing from [Triggers], so there is no node to jump to.'
+            ));
         }else{
             triggerRef[rep].push(item);
         }
@@ -1649,7 +1976,12 @@ function parseText(data){
         // Check if the trigger has any associated tags
         const rep = findRep(item);
         if(triggerRef[rep].length == 0){
-            warning.push(`Trigger ${item} doesn't have any tags!`)
+            warning.push(makeIssue(
+                'no-tags',
+                `Trigger ${item} (${arr[2]}) has no tags, so it can never fire.`,
+                null,
+                'Untagged triggers are left out of the graph, so there is no node to jump to.'
+            ));
             continue;
         }
         // Associated the persistence type with the first tag
@@ -1670,7 +2002,11 @@ function parseText(data){
             obj.events = parseEvents(config.Events[obj.id],obj.id);
             obj.actions = parseActions(config.Actions[obj.id],obj.id);
         }catch(error){
-            warning.push(`Trigger ${item} has error in its events or actions`);
+            warning.push(makeIssue(
+                'parse-error',
+                `Trigger ${item} (${arr[2]}) has malformed events or actions.`,
+                item
+            ));
             console.log(error);
         }
 
@@ -1682,7 +2018,11 @@ function parseText(data){
         }
 
         if(unique_id.has(item)){
-            warning.push(`ID ${item} duplicated!`);
+            warning.push(makeIssue(
+                'duplicate-id',
+                `Trigger ID ${item} is declared more than once. Only the first one is drawn.`,
+                item
+            ));
         }else{
             nodes.set(obj.id,obj);
             unique_id.add(obj.id)
@@ -1705,26 +2045,50 @@ function parseText(data){
     }
 
     // Only link IDs that actually resolve to a node. An edge (arrow) can point at something that never made it into a node
-    const danglingRefs = new Set();
+    // Remember who pointed at the missing id, so the Issues panel can jump to the trigger at fault
+    const danglingRefs = new Map();
+    const noteDangling = (missing, other) => {
+        if(!danglingRefs.has(missing)) danglingRefs.set(missing, new Set());
+        if(nodes.get(other)) danglingRefs.get(missing).add(other);
+    };
     for(var i=0;i<edges.length;i++){
         const from = nodes.get(edges[i].from);
         const to   = nodes.get(edges[i].to);
-        if(!from) danglingRefs.add(edges[i].from);
-        if(!to)   danglingRefs.add(edges[i].to);
+        if(!from) noteDangling(edges[i].from, edges[i].to);
+        if(!to)   noteDangling(edges[i].to, edges[i].from);
         if(!from || !to) continue;
         from.neighbour.add(edges[i].to);
         to.neighbour.add(edges[i].from);
     }
-    for(const id of danglingRefs){
+    for(const [id, referrers] of danglingRefs){
+        const refs   = Array.from(referrers);
+        const target = refs.length ? refs[0] : null;
+        const by = refs.length === 0 ? ''
+                 : refs.length === 1 ? ` It is referenced by trigger ${refs[0]}.`
+                 : ` It is referenced by trigger ${refs[0]} and ${refs.length - 1} other${refs.length === 2 ? '' : 's'}.`;
         if(/^L\d+$/.test(id)){
-            warning.push(`Local variable ${id.slice(1)} is used but not declared in [VariableNames]!`);
+            warning.push(makeIssue(
+                'undeclared-variable',
+                `Local variable ${id.slice(1)} is used but never declared in [VariableNames].` + by,
+                target,
+                target ? '' : 'Nothing that survived parsing references it, so there is no node to jump to.'
+            ));
         }else{
-            warning.push(`Something references ${id}, which is not a trigger in this map!`);
+            warning.push(makeIssue(
+                'dangling-ref',
+                `${id} is referenced but is not a trigger in this map.` + by,
+                target,
+                target ? '' : 'The referencing trigger is not in the graph either.'
+            ));
         }
     }
     nodes = Array.from(nodes.values());
     if(config.Triggers == undefined){
-        warning.push(`There are no triggers in this map!`);
+        warning.push(makeIssue(
+            'no-triggers',
+            'This map has no [Triggers] section, so there is nothing to graph.',
+            null
+        ));
     }
     result = {nodes, edges, warning};
     return result;

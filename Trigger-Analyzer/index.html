@@ -25,6 +25,9 @@ html, body, .main, .content {
     --color-normal: #FFEE22;
     --color-hard: #F74141;
     --color-physics: #00ffff;
+    --color-warn: #ff8c22;
+    --color-warn-text: #ff8c22;
+	--issues-badge-text: #000;
     --border-dark: #333;
     --border-light: #ccc;
 	
@@ -70,6 +73,7 @@ body {
 body.light-mode {
     background: var(--bg-light);
     color: var(--color-light);
+    --color-warn-text: #b45309;
     --trigger-enable: #129e36;
     --trigger-disable: #d12f2f;
     --trigger-destroy: #d1ba15;
@@ -474,6 +478,187 @@ details[open] > summary { background: #666; }
 #teamInfo .peek-key { opacity:.8; }
 #teamInfo .peek-val { font-weight:600; }
 
+/* Issues button and count badge */
+#btnIssues {
+    position: relative;
+    overflow: visible;
+}
+.issues-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    background: var(--color-warn);
+    olor: var(--issues-badge-text);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    pointer-events: none;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.45);
+}
+.issues-badge[hidden] { display: none; }
+#btnIssues.has-warnings { border-color: var(--color-warn); }
+#btnIssues.has-errors   { border-color: var(--color-hard); }
+#btnIssues.has-errors .issues-badge {
+    background: var(--color-hard);
+}
+
+/* Issues panel */
+.issues-panel {
+    position: fixed;
+    z-index: 10000;
+    width: 420px;
+    max-width: calc(100vw - 16px);
+    display: flex;
+    flex-direction: column;
+    background: var(--canvas-bg);
+    color: var(--font-color);
+    border: 1px solid var(--input-border-dark);
+    border-radius: 8px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.4);
+    font-size: 13px;
+    overflow: hidden;
+}
+.issues-panel[hidden] { display: none; }
+
+.issues-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--input-border-dark);
+    font-weight: 600;
+}
+.issues-head .issues-title { flex: 1; }
+#issuesCount {
+    font-weight: 400;
+    font-size: 12px;
+    opacity: 0.75;
+}
+.issues-close {
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    padding: 0 2px;
+}
+.issues-close:hover,
+body.light-mode .issues-close:hover {
+    background: transparent;
+    border: none;
+    color: var(--color-accent);
+}
+
+.issues-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding-bottom: 4px;
+}
+.issues-group > summary {
+    margin-top: 0;
+    padding: 5px 10px;
+    font-size: 13px;
+}
+.issues-group-count {
+    display: inline-block;
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: rgba(0,0,0,0.35);
+    font-size: 11px;
+    text-align: center;
+}
+
+.issue-row {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 5px 10px 5px 24px;
+    line-height: 1.35;
+    border-left: 3px solid transparent;
+}
+.issue-row::before {
+    content: '';
+    position: absolute;
+    left: 11px;
+    top: 10px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+}
+.issue-row.is-error::before   { background: var(--color-hard); }
+.issue-row.is-warning::before { background: var(--color-warn); }
+.issue-text { flex: 1; }
+.issue-goto {
+    flex-shrink: 0;
+    color: var(--color-accent);
+    font-size: 12px;
+    white-space: nowrap;
+}
+.issue-row.is-clickable { cursor: pointer; }
+.issue-row.is-clickable:hover { background: #2a2a2a; }
+.issue-row.is-clickable:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+.issue-row.is-current {
+    background: #2a2a2a;
+    border-left-color: var(--color-accent);
+}
+.issue-row.is-inert {
+    opacity: 0.7;
+    cursor: default;
+}
+
+.issues-empty {
+    padding: 12px 10px;
+    font-style: italic;
+    opacity: 0.7;
+}
+.issues-foot {
+    flex-shrink: 0;
+    padding: 6px 10px;
+    border-top: 1px solid var(--input-border-dark);
+    font-size: 12px;
+    color: var(--color-accent);
+}
+.issues-foot:empty { display: none; }
+
+/* Clickable issue summary shown in the info box */
+.issues-summary {
+    display: inline-block;
+    padding: 2px 0;
+    color: var(--color-warn-text);
+    cursor: pointer;
+}
+.issues-summary:hover { text-decoration: underline; }
+
+body.light-mode .issues-panel {
+    background: var(--input-bg-light);
+    color: var(--color-light);
+    border-color: var(--border-light);
+    box-shadow: 0 8px 28px rgba(0,0,0,0.18);
+}
+body.light-mode .issues-head,
+body.light-mode .issues-foot {
+    border-color: var(--border-light);
+}
+body.light-mode .issue-row.is-clickable:hover,
+body.light-mode .issue-row.is-current {
+    background: #e6e6e6;
+}
+body.light-mode .issues-summary { font-weight: 600; }
+
     </style>
 </head>
 
@@ -519,6 +704,12 @@ details[open] > summary { background: #666; }
         <i data-lucide="power-off"></i>
     </button>
 	
+    <button id="btnIssues" class="icon-btn" title="Issues: none found"
+            aria-expanded="false" aria-controls="issuesPanel">
+        <i data-lucide="triangle-alert"></i>
+        <span id="issuesBadge" class="issues-badge" hidden>0</span>
+    </button>
+
     <button id="toggleTheme" class="icon-btn" title="Toggle Light Mode">
         <i id="themeIcon" data-lucide="sun"></i>
     </button>
@@ -541,6 +732,17 @@ details[open] > summary { background: #666; }
 </div>
 
 <div id="teamInfo" style="position:absolute; inset:auto auto 0 0; display:none; z-index:9999;"></div>
+
+<!-- Issues panel -->
+<div id="issuesPanel" class="issues-panel" role="region" aria-labelledby="issuesTitle" hidden>
+    <div class="issues-head">
+        <span class="issues-title" id="issuesTitle">Issues</span>
+        <span id="issuesCount">No issues</span>
+        <button type="button" id="issuesClose" class="issues-close" title="Close" aria-label="Close">&times;</button>
+    </div>
+    <div class="issues-body" id="issuesList"></div>
+    <div class="issues-foot" id="issuesStatus" aria-live="polite"></div>
+</div>
 	
 <script>
 
