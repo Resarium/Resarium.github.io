@@ -1911,6 +1911,290 @@ if (document.readyState === 'loading'){
     IssuesPanel.init();
 }
 
+// Legend panel
+var LegendPanel = (function () {
+
+    const ONCE   = '\u2609'; // persistence 1 - one time / AND
+    const REPEAT = '\u267E'; // persistence 2 - repeating / OR
+
+    const el      = (id) => document.getElementById(id);
+    const panel   = () => el('legendPanel');
+    const button  = () => el('btnLegend');
+    const head    = () => el('legendHead');
+    const bodyEl  = () => el('legendBody');
+
+    var built = false;
+    var drag  = null;
+    var pos   = null;
+
+    const pin = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
+
+    function remember(patch){
+        try { if (typeof writeLayout === 'function') writeLayout(patch); } catch (e) {}
+    }
+    function saved(){
+        try { return (typeof readLayout === 'function' ? readLayout() : {}) || {}; }
+        catch (e) { return {}; }
+    }
+
+    const W = 36, H = 23, MID = 12;
+
+    function svg(inner){
+        return '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H
+             + '" aria-hidden="true" focusable="false">' + inner + '</svg>';
+    }
+
+    // Trigger box
+    function boxSwatch(border){
+        return svg('<rect x="2" y="4" width="32" height="15" rx="2" stroke-width="2"'
+                 + ' style="fill:var(--node-bg);stroke:' + border + '"/>');
+    }
+
+    // Variables
+    function polySwatch(points, border){
+        return svg('<polygon points="' + points + '" stroke-width="2" stroke-linejoin="round"'
+                 + ' style="fill:var(--node-bg);stroke:' + border + '"/>');
+    }
+
+    // Straight connection, optionally dashed and/or double headed
+    function edgeSwatch(color, opts){
+        opts = opts || {};
+        const dash = opts.dashed ? ' stroke-dasharray="5 4"' : '';
+        const x1 = opts.both ? 11 : 2;
+        var out = '<line x1="' + x1 + '" y1="' + MID + '" x2="25" y2="' + MID + '"'
+                + ' stroke-width="3" stroke-linecap="round"' + dash
+                + ' style="stroke:' + color + '"/>'
+                + '<polygon points="25,6 34,' + MID + ' 25,18" style="fill:' + color + '"/>';
+        if (opts.both){
+            out += '<polygon points="11,6 2,' + MID + ' 11,18" style="fill:' + color + '"/>';
+        }
+        return svg(out);
+    }
+
+    // Trigger acting on itself
+    function loopSwatch(color){
+        return svg('<circle cx="18" cy="13" r="7" fill="none" stroke-width="2.5"'
+                 + ' style="stroke:' + color + '"/>'
+                 + '<polygon points="13,4 22,4 17,10" style="fill:' + color + '"/>');
+    }
+
+    function glyphSwatch(ch){
+        return '<span class="legend-glyph">' + ch + '</span>';
+    }
+
+    const NODE_BORDER = 'var(--node-border)';
+    const DISABLED    = '#ff0000';
+
+    function sections(){
+        return [
+            { title: 'Nodes', rows: [
+                [boxSwatch(NODE_BORDER), 'Trigger that is <b>enabled by default</b>'],
+                [boxSwatch(DISABLED),    'Trigger that is <b>disabled by default</b>'],
+                [polySwatch('18,2 33,' + MID + ' 18,21 3,' + MID, NODE_BORDER), 'Local variable'],
+                [polySwatch('18,3 33,20 3,20', 'var(--variable-global)'),       'Global variable'],
+                [glyphSwatch(ONCE),   'Persistence 1, can loop in specific cases. Every event on all tagged objects must be satisfied'],
+                [glyphSwatch(REPEAT), 'Persistence 2, can loop forever. Can be used as a pulse if it disables itself']
+            ]},
+            { title: 'Connections', rows: [
+                [edgeSwatch('var(--trigger-enable)'),  'Enables the target trigger'],
+                [edgeSwatch('var(--trigger-disable)'), 'Disables the target trigger'],
+                [edgeSwatch('var(--trigger-destroy)'), 'Destroys the target trigger'],
+                [edgeSwatch('var(--trigger-force)'),   'Enables the target trigger regardless of conditions'],
+                [edgeSwatch('var(--trigger-link)', { both: true }), 'Triggers are attached and share a common tagged object in most cases'],
+                [edgeSwatch('var(--trigger-enable)',  { dashed: true }), 'Sets a variable, or fires while it is set'],
+                [edgeSwatch('var(--trigger-disable)', { dashed: true }), 'Clears a variable, or fires while it is clear'],
+                [loopSwatch('var(--trigger-disable)'), 'Trigger acting on itself']
+            ]}
+        ];
+    }
+
+    function build(){
+        const body = bodyEl();
+        if (!body || built) return;
+        body.innerHTML = '';
+
+        sections().forEach(function (section, i) {
+            const group = document.createElement('details');
+            group.className = 'legend-section';
+            group.open = true;
+
+            const title = document.createElement('summary');
+            title.textContent = section.title;
+            group.appendChild(title);
+
+            section.rows.forEach(function (entry) {
+                const row = document.createElement('div');
+                row.className = 'legend-row';
+
+                const swatch = document.createElement('span');
+                swatch.className = 'legend-swatch';
+                swatch.innerHTML = entry[0];
+
+                const label = document.createElement('span');
+                label.className = 'legend-label';
+                label.innerHTML = entry[1];
+
+                row.appendChild(swatch);
+                row.appendChild(label);
+                group.appendChild(row);
+            });
+
+            body.appendChild(group);
+        });
+
+        built = true;
+    }
+
+    // Placement
+    function defaultPos(){
+        const p = panel(), btn = button();
+        if (!p || !btn) return { left: 8, top: 48 };
+        const r = btn.getBoundingClientRect();
+        const w = p.offsetWidth || 320;
+        return {
+            left: Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)),
+            top:  r.bottom + 6
+        };
+    }
+
+    function place(next, store){
+        const p = panel();
+        if (!p || p.hidden) return;
+
+        const w = p.offsetWidth || 320;
+        const left = pin(next.left, 8, Math.max(8, window.innerWidth - w - 8));
+        const top  = pin(next.top,  8, Math.max(8, window.innerHeight - 60));
+
+        p.style.left = left + 'px';
+        p.style.top  = top + 'px';
+        p.style.maxHeight = Math.max(160, window.innerHeight - top - 16) + 'px';
+
+        pos = { left: left, top: top };
+        if (store) remember({ legendPos: pos });
+    }
+
+    function reposition(){
+        if (!pos) return;
+        place(pos, false);
+    }
+
+    function reset(){
+        place(defaultPos(), false);
+        try { if (typeof clearLayout === 'function') clearLayout(['legendPos']); } catch (e) {}
+    }
+
+    // Opening and closing
+
+    function open(){
+        const p = panel(), btn = button();
+        if (!p) return;
+        build();
+        p.hidden = false;
+        const stored = saved().legendPos;
+        place(stored && Number.isFinite(stored.left) && Number.isFinite(stored.top)
+                ? stored
+                : defaultPos(), false);
+        if (btn){
+            btn.classList.add('is-active');
+            btn.setAttribute('aria-pressed', 'true');
+            btn.setAttribute('aria-expanded', 'true');
+            btn.setAttribute('title', 'Legend');
+        }
+        remember({ legendOpen: true });
+    }
+
+    function close(){
+        const p = panel(), btn = button();
+        if (!p) return;
+        p.hidden = true;
+        if (btn){
+            btn.classList.remove('is-active');
+            btn.setAttribute('aria-pressed', 'false');
+            btn.setAttribute('aria-expanded', 'false');
+            btn.setAttribute('title', 'Legend');
+        }
+        remember({ legendOpen: false });
+    }
+
+    function toggle(){
+        const p = panel();
+        if (!p) return;
+        if (p.hidden) open(); else close();
+    }
+
+    // Dragging
+
+    function startDrag(e){
+        const p = panel();
+        if (!p || e.button !== 0) return;
+        if (e.target.closest && e.target.closest('.legend-close')) return;
+
+        const r = p.getBoundingClientRect();
+        drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+        p.classList.add('is-dragging');
+        document.body.classList.add('dragging');
+        e.preventDefault();
+    }
+
+    function moveDrag(e){
+        if (!drag) return;
+        place({ left: e.clientX - drag.dx, top: e.clientY - drag.dy }, false);
+    }
+
+    function endDrag(){
+        if (!drag) return;
+        drag = null;
+        const p = panel();
+        if (p) p.classList.remove('is-dragging');
+        document.body.classList.remove('dragging');
+        if (pos) remember({ legendPos: pos });
+    }
+
+    // Wiring
+
+    function init(){
+        const btn = button(), p = panel(), h = head();
+        if (!btn || !p) return;
+
+        btn.addEventListener('click', toggle);
+
+        const closeBtn = el('legendClose');
+        if (closeBtn) closeBtn.addEventListener('click', close);
+
+        if (h){
+            h.addEventListener('mousedown', startDrag);
+            h.addEventListener('dblclick', reset);
+        }
+        document.addEventListener('mousemove', moveDrag);
+        document.addEventListener('mouseup', endDrag);
+        window.addEventListener('blur', endDrag);
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !p.hidden) close();
+        });
+        window.addEventListener('resize', reposition);
+
+        if (saved().legendOpen === true) open(); else close();
+    }
+
+    return {
+        init: init,
+        open: open,
+        close: close,
+        toggle: toggle,
+        reset: reset,
+        isOpen: function () { const p = panel(); return !!p && !p.hidden; }
+    };
+})();
+
+window.LegendPanel = LegendPanel;
+
+if (document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', LegendPanel.init);
+} else {
+    LegendPanel.init();
+}
+
 function parseWarning(data){
     return (data || []).map(function(w){
         return escapeHtml(typeof w === 'string' ? w : (w && w.message) || '');
@@ -2232,4 +2516,4 @@ document.addEventListener('click', function(e){
   if (!link) return;
   var id = link.dataset ? link.dataset.teamId : link.getAttribute('data-team-id');
   if (id) showteamInfoRaw(id, e);
-});
+});

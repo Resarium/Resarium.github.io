@@ -659,6 +659,108 @@ body.light-mode .issue-row.is-current {
 }
 body.light-mode .issues-summary { font-weight: 600; }
 
+/* Legend panel */
+.legend-panel {
+    position: fixed;
+    z-index: 10000;
+    width: 320px;
+    max-width: calc(100vw - 16px);
+    display: flex;
+    flex-direction: column;
+    background: var(--canvas-bg);
+    color: var(--font-color);
+    border: 1px solid var(--input-border-dark);
+    border-radius: 8px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.4);
+    font-size: 13px;
+    overflow: hidden;
+}
+.legend-panel[hidden] { display: none; }
+
+.legend-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--input-border-dark);
+    font-weight: 600;
+    cursor: grab;
+    user-select: none;
+}
+.legend-panel.is-dragging .legend-head { cursor: grabbing; }
+.legend-head .legend-title { flex: 1; }
+
+.legend-close {
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    padding: 0 2px;
+}
+.legend-close:hover,
+body.light-mode .legend-close:hover {
+    background: transparent;
+    border: none;
+    color: var(--color-accent);
+}
+
+.legend-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding-bottom: 4px;
+}
+.legend-section > summary {
+    margin-top: 0;
+    padding: 5px 10px;
+    font-size: 13px;
+}
+
+.legend-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 10px;
+    line-height: 1.35;
+}
+.legend-swatch {
+    flex: 0 0 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 23px;
+}
+.legend-swatch svg { display: block; }
+.legend-glyph {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--color-accent);
+}
+.legend-label { flex: 1; }
+.legend-label b { color: var(--font-color); }
+
+.legend-foot {
+    flex-shrink: 0;
+    padding: 6px 10px;
+    border-top: 1px solid var(--input-border-dark);
+    font-size: 11px;
+    opacity: 0.7;
+}
+
+body.light-mode .legend-panel {
+    background: var(--input-bg-light);
+    color: var(--color-light);
+    border-color: var(--border-light);
+    box-shadow: 0 8px 28px rgba(0,0,0,0.18);
+}
+body.light-mode .legend-head,
+body.light-mode .legend-foot {
+    border-color: var(--border-light);
+}
+
     </style>
 </head>
 
@@ -710,6 +812,11 @@ body.light-mode .issues-summary { font-weight: 600; }
         <span id="issuesBadge" class="issues-badge" hidden>0</span>
     </button>
 
+    <button id="btnLegend" class="icon-btn" title="Legend: OFF"
+            aria-pressed="false" aria-expanded="false" aria-controls="legendPanel">
+        <i data-lucide="square-chart-gantt"></i>
+    </button>
+
     <button id="toggleTheme" class="icon-btn" title="Toggle Light Mode">
         <i id="themeIcon" data-lucide="sun"></i>
     </button>
@@ -742,6 +849,16 @@ body.light-mode .issues-summary { font-weight: 600; }
     </div>
     <div class="issues-body" id="issuesList"></div>
     <div class="issues-foot" id="issuesStatus" aria-live="polite"></div>
+</div>
+
+<!-- Legend panel -->
+<div id="legendPanel" class="legend-panel" role="region" aria-labelledby="legendTitle" hidden>
+    <div class="legend-head" id="legendHead">
+        <span class="legend-title" id="legendTitle">Legend</span>
+        <button type="button" id="legendClose" class="legend-close" title="Close" aria-label="Close">&times;</button>
+    </div>
+    <div class="legend-body" id="legendBody"></div>
+    <div class="legend-foot">Drag the header to move it, double click it to reposition to default.</div>
 </div>
 	
 <script>
@@ -911,4 +1028,4 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 </body>
-</html>
+</html>
