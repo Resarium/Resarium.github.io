@@ -104,6 +104,22 @@ function resolveTeamBundle(teamId) {
   return { team, script, taskforce };
 }
 
+function waypointToNumber(value) {
+  const s = String(value == null ? "" : value).trim().toUpperCase();
+  if (!/^[A-Z]+$/.test(s)) return null;
+  let r = 0;
+  for (let i = 0; i < s.length; i++) {
+    r = r * 26 + (s.charCodeAt(i) - 64); // 'A' is 1 here, the -1 below shifts it to 0
+  }
+  return r - 1;
+}
+
+const WAYPOINT_KEYS = /^(waypoint|transportwaypoint)$/i;
+
+function isWaypointKey(key) {
+  return WAYPOINT_KEYS.test(String(key == null ? "" : key).trim());
+}
+
 function colorizeVal(v) {
   const s = String(v).trim();
   if (/^(no|false|0)$/i.test(s)) {
@@ -161,10 +177,21 @@ function showteamInfoRaw(teamId, anchorEvent) {
         </div>
         <div style="flex:1; overflow:auto; padding:8px;
                     font-family:var(--mono, 'Inter', sans-serif); font-size:12px; line-height:1.35;">
-          ${safe.map(e => `
+          ${safe.map(e => {
+            const wpNum = isWaypointKey(e.key) ? waypointToNumber(e.value) : null;
+            if (wpNum === null) {
+              return `
             <div style="display:flex; justify-content:space-between; gap:8px;">
               <span>${e.key}</span><span>${colorizeVal(e.value)}</span>
-            </div>`).join("")}
+            </div>`;
+            }
+            const rawWp = escapeHtml(String(e.value).trim());
+            return `
+            <div style="display:flex; justify-content:space-between; gap:8px;"
+                 title="Waypoint ${rawWp} = ${wpNum}">
+              <span>${e.key}</span><span>${wpNum}&nbsp;<span style="opacity:.55;">(${rawWp})</span></span>
+            </div>`;
+          }).join("")}
         </div>
       </div>
     `;
