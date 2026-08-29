@@ -506,6 +506,371 @@ function displayVariableInfo(raw, info) {
     ));
 }
 
+// =========================================================
+//  Neighborhood focus on select
+//  Fades every node and edge that is neither the current
+//  selection nor one of its direct neighbours.
+// =========================================================
+
+const node_bold_font  = { size: 22, vadjust: 4 };
+const edge_label_font = { size: 15, strokeWidth: 5, align: 'horizontal' };
+
+var NeighborhoodFocus = (function () {
+    const STORAGE_KEY = 'neighborhoodFocus';
+
+    // Transparency settings
+    const ALPHA = {
+        node:  0.18,   // background and border
+        pick:  0.45,   // hover / selection colours, keeps a faded node clickable
+        font:  0.28,   // label text
+        edge:  0.15
+    };
+
+    let enabled  = true;
+    let net      = null;
+    let nodesSet = null;
+    let edgesSet = null;
+
+    const snapNodes = new Map();
+    const snapEdges = new Map();
+    const dimNodes  = new Set();
+    const dimEdges  = new Set();
+    const hitNodes  = new Set();
+    const hitEdges  = new Set();
+
+    let listeners = [];
+    let lastKey   = null;
+
+    const rgbCache = new Map();
+    let probe = null;
+
+    function toRgb(color) {
+        if (color == null) return null;
+        const key = String(color).trim();
+        if (!key) return null;
+        if (rgbCache.has(key)) return rgbCache.get(key);
+
+        if (!probe) probe = document.createElement('canvas').getContext('2d');
+        probe.fillStyle = '#000000';
+        try { probe.fillStyle = key; } catch (e) { /* leave the fallback */ }
+        const resolved = String(probe.fillStyle);
+
+        let out = null;
+        const hex = /^#([0-9a-f]{6})$/i.exec(resolved);
+        if (hex) {
+            out = {
+                r: parseInt(hex[1].slice(0, 2), 16),
+                g: parseInt(hex[1].slice(2, 4), 16),
+                b: parseInt(hex[1].slice(4, 6), 16)
+            };
+        } else {
+            const m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(resolved);
+            if (m) out = { r: Math.round(+m[1]), g: Math.round(+m[2]), b: Math.round(+m[3]) };
+        }
+        rgbCache.set(key, out);
+        return out;
+    }
+
+    function fade(color, alpha) {
+        const c = toRgb(color);
+        if (!c) return color;
+        return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + alpha + ')';
+    }
+
+    // Read current theme values once
+    function themeColors() {
+        const css = getComputedStyle(document.body);
+        const v = (name) => css.getPropertyValue(name).trim();
+        return {
+            node: {
+                background: v('--node-bg'),
+                border:     v('--node-border'),
+                highlight: { background: v('--node-bg-highlight'), border: v('--node-border-highlight') },
+                hover:     { background: v('--node-bg-hover'),     border: v('--node-border-hover') }
+            },
+            font:   v('--font-color'),
+            bold:   v('--color-accent'),
+            canvas: v('--canvas-bg'),
+            edge: {
+                color:     v('--edge-color-default'),
+                highlight: v('--edge-color-highlight'),
+                hover:     v('--edge-color-hover')
+            }
+        };
+    }
+
+    function part(value, key, fallback) {
+        if (typeof value === 'string') return value;
+        if (value && value[key]) return value[key];
+        return fallback;
+    }
+
+    function baseNodeColor(original, T) {
+        const d = T.node;
+        if (!original) {
+            return {
+                background: d.background, border: d.border,
+                highlight: { background: d.highlight.background, border: d.highlight.border },
+                hover:     { background: d.hover.background,     border: d.hover.border }
+            };
+        }
+        if (typeof original === 'string') {
+            return {
+                background: original, border: original,
+                highlight: { background: original, border: original },
+                hover:     { background: original, border: original }
+            };
+        }
+        return {
+            background: original.background || d.background,
+            border:     original.border     || d.border,
+            highlight: {
+                background: part(original.highlight, 'background', d.highlight.background),
+                border:     part(original.highlight, 'border',     d.highlight.border)
+            },
+            hover: {
+                background: part(original.hover, 'background', d.hover.background),
+                border:     part(original.hover, 'border',     d.hover.border)
+            }
+        };
+    }
+
+    function baseNodeFont(original, T) {
+        const f = (original && typeof original === 'object') ? original : {};
+        const b = (f.bold && typeof f.bold === 'object') ? f.bold : {};
+        const out = Object.assign({}, f);
+        out.multi = f.multi !== undefined ? f.multi : 'html';
+        out.color = f.color || T.font;
+        out.bold  = Object.assign({}, b, {
+            color:   b.color || T.bold,
+            size:    b.size    !== undefined ? b.size    : node_bold_font.size,
+            vadjust: b.vadjust !== undefined ? b.vadjust : node_bold_font.vadjust
+        });
+        return out;
+    }
+
+    function baseEdgeColor(original, T) {
+        if (typeof original === 'string') {
+            return { color: original, highlight: original, hover: original, inherit: false };
+        }
+        if (original && typeof original === 'object') {
+            return {
+                color:     original.color     || T.edge.color,
+                highlight: original.highlight || T.edge.highlight,
+                hover:     original.hover     || T.edge.hover,
+                inherit:   false
+            };
+        }
+        return { color: T.edge.color, highlight: T.edge.highlight, hover: T.edge.hover, inherit: false };
+    }
+
+    function snapOf(map, item, pick) {
+        let s = map.get(item.id);
+        if (!s) { s = pick(item); map.set(item.id, s); }
+        return s;
+    }
+
+    function nodeUpdate(node, T, dim) {
+        const s = snapOf(snapNodes, node, (n) => ({ color: n.color, font: n.font }));
+        const c = baseNodeColor(s.color, T);
+        const f = baseNodeFont(s.font, T);
+
+        if (!dim) return { id: node.id, color: c, font: f };
+
+        return {
+            id: node.id,
+            color: {
+                background: fade(c.background, ALPHA.node),
+                border:     fade(c.border,     ALPHA.node),
+                highlight: {
+                    background: fade(c.highlight.background, ALPHA.pick),
+                    border:     fade(c.highlight.border,     ALPHA.pick)
+                },
+                hover: {
+                    background: fade(c.hover.background, ALPHA.pick),
+                    border:     fade(c.hover.border,     ALPHA.pick)
+                }
+            },
+            font: Object.assign({}, f, {
+                color: fade(f.color, ALPHA.font),
+                bold: Object.assign({}, f.bold, { color: fade(f.bold.color, ALPHA.font) })
+            })
+        };
+    }
+
+    function edgeUpdate(edge, T, dim) {
+        const s = snapOf(snapEdges, edge, (e) => ({ color: e.color }));
+        const c = baseEdgeColor(s.color, T);
+        const labelled = edge.label !== undefined && edge.label !== '';
+
+        if (!dim) {
+            const up = { id: edge.id, color: c };
+            if (labelled) {
+                up.font = Object.assign({}, edge_label_font, { color: T.font, strokeColor: T.canvas });
+            }
+            return up;
+        }
+
+        const up = {
+            id: edge.id,
+            color: {
+                color:     fade(c.color,     ALPHA.edge),
+                highlight: fade(c.highlight, ALPHA.edge),
+                hover:     fade(c.hover,     ALPHA.edge),
+                inherit:   false
+            }
+        };
+        if (labelled) {
+            up.font = Object.assign({}, edge_label_font, {
+                color:       fade(T.font,   ALPHA.font),
+                strokeColor: fade(T.canvas, ALPHA.font)
+            });
+        }
+        return up;
+    }
+
+    function focusSet(selected) {
+        const set = new Set(selected);
+        for (const id of selected) {
+            let linked = [];
+            try { linked = net.getConnectedNodes(id) || []; } catch (e) { linked = []; }
+            for (const other of linked) set.add(other);
+        }
+        return set;
+    }
+
+    function apply(force) {
+        if (!net || !nodesSet) return;
+
+        let selected = [];
+        if (enabled) {
+            try { selected = net.getSelectedNodes() || []; } catch (e) { selected = []; }
+        }
+
+        const key = (enabled ? 'on' : 'off') + '|' + selected.slice().sort().join('\u0001');
+        if (!force && key === lastKey) return;
+        lastKey = key;
+
+        const T     = themeColors();
+        const focus = selected.length ? focusSet(selected) : null;
+
+        const nodeChanges = [];
+        nodesSet.forEach(function (node) {
+            const id  = node.id;
+            const dim = focus ? !focus.has(id) : false;
+            if (dim) {
+                if (!force && dimNodes.has(id)) return;
+                nodeChanges.push(nodeUpdate(node, T, true));
+                dimNodes.add(id);
+                hitNodes.add(id);
+            } else {
+                if (!dimNodes.has(id) && !(force && hitNodes.has(id))) return;
+                nodeChanges.push(nodeUpdate(node, T, false));
+                dimNodes.delete(id);
+                hitNodes.add(id);
+            }
+        });
+        if (nodeChanges.length) nodesSet.update(nodeChanges);
+
+        if (!edgesSet) return;
+        const edgeChanges = [];
+        edgesSet.forEach(function (edge) {
+            const id = edge.id;
+            const dim = focus ? !(focus.has(edge.from) && focus.has(edge.to)) : false;
+            if (dim) {
+                if (!force && dimEdges.has(id)) return;
+                edgeChanges.push(edgeUpdate(edge, T, true));
+                dimEdges.add(id);
+                hitEdges.add(id);
+            } else {
+                if (!dimEdges.has(id) && !(force && hitEdges.has(id))) return;
+                edgeChanges.push(edgeUpdate(edge, T, false));
+                dimEdges.delete(id);
+                hitEdges.add(id);
+            }
+        });
+        if (edgeChanges.length) edgesSet.update(edgeChanges);
+    }
+
+    function on(event, fn) {
+        net.on(event, fn);
+        listeners.push({ event: event, fn: fn });
+    }
+
+    function detach() {
+        if (net) {
+            for (const l of listeners) {
+                try { net.off(l.event, l.fn); } catch (e) { /* already gone */ }
+            }
+        }
+        listeners = [];
+        net = nodesSet = edgesSet = null;
+        snapNodes.clear(); snapEdges.clear();
+        dimNodes.clear();  dimEdges.clear();
+        hitNodes.clear();  hitEdges.clear();
+        lastKey = null;
+    }
+
+    function attach(network, nodes, edges) {
+        detach();
+        if (!network || !nodes) return;
+
+        net = network;
+        nodesSet = nodes;
+        edgesSet = edges || null;
+
+        nodesSet.forEach((n) => snapNodes.set(n.id, { color: n.color, font: n.font }));
+        if (edgesSet) edgesSet.forEach((e) => snapEdges.set(e.id, { color: e.color }));
+
+        const run = function () { apply(false); };
+        on('click', run);
+        on('selectNode', run);
+        on('deselectNode', run);
+
+        apply(true);
+    }
+
+    function syncButton() {
+        const btn = document.getElementById('btnFocusMode');
+        if (!btn) return;
+        btn.classList.toggle('is-active', enabled);
+        btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+        btn.title = 'Neighborhood focus on select: ' + (enabled ? 'On' : 'Off');
+    }
+
+    function setEnabled(on) {
+        enabled = !!on;
+        try { localStorage.setItem(STORAGE_KEY, enabled ? '1' : '0'); } catch (e) { /* private mode */ }
+        syncButton();
+        apply(true);
+    }
+
+    function init() {
+        // Default Focus to ON
+        try { enabled = localStorage.getItem(STORAGE_KEY) !== '0'; } catch (e) { enabled = true; }
+        syncButton();
+        const btn = document.getElementById('btnFocusMode');
+        if (btn) btn.addEventListener('click', function () { setEnabled(!enabled); });
+    }
+
+    if (document.getElementById('btnFocusMode') || document.readyState !== 'loading') {
+        init();
+    } else {
+        document.addEventListener('DOMContentLoaded', init);
+    }
+
+    return {
+        attach: attach,
+        detach: detach,
+        apply: function () { apply(false); },
+        refresh: function () { apply(true); },
+        setEnabled: setEnabled,
+        isEnabled: function () { return enabled; }
+    };
+})();
+
+window.NeighborhoodFocus = NeighborhoodFocus;
+
 function getThemedNetworkOptions() {
     const css = getComputedStyle(document.body);
 
@@ -553,11 +918,10 @@ function getThemedNetworkOptions() {
             font: {
                 color: css.getPropertyValue('--font-color').trim(),
                 multi: 'html',
-                bold: {
-                    color: css.getPropertyValue('--color-accent').trim(),
-                    size: 22,
-                    vadjust: 4
-                }
+                bold: Object.assign(
+                    { color: css.getPropertyValue('--color-accent').trim() },
+                    node_bold_font
+                )
             }
         }
     };
@@ -607,11 +971,10 @@ function getThemedTreeOptions() {
             font: {
                 color: css.getPropertyValue('--font-color').trim(),
                 multi: 'html',
-                bold: {
-                    color: css.getPropertyValue('--color-accent').trim(),
-                    size: 22,
-                    vadjust: 4
-                }
+                bold: Object.assign(
+                    { color: css.getPropertyValue('--color-accent').trim() },
+                    node_bold_font
+                )
             }
         },
         background: {
@@ -768,13 +1131,10 @@ function getWelcomeNetworkOptions() {
     });
     opts.edges = Object.assign({}, opts.edges, {
         smooth: false,
-        font: {
-            size: 15,
+        font: Object.assign({}, edge_label_font, {
             color: css.getPropertyValue('--font-color').trim(),
-            strokeWidth: 5,
-            strokeColor: css.getPropertyValue('--canvas-bg').trim(),
-            align: 'horizontal'
-        }
+            strokeColor: css.getPropertyValue('--canvas-bg').trim()
+        })
     });
 
     return opts;
@@ -787,11 +1147,16 @@ function renderWelcomeNetwork() {
 
     destroyNetwork();
 
+    const welcome = createWelcomeNetworkData();
+    const welcomeNodes = new vis.DataSet(welcome.nodes);
+    const welcomeEdges = new vis.DataSet(welcome.edges);
+
     window.network = new vis.Network(
         container,
-        createWelcomeNetworkData(),
+        { nodes: welcomeNodes, edges: welcomeEdges },
         getWelcomeNetworkOptions()
     );
+    NeighborhoodFocus.attach(window.network, welcomeNodes, welcomeEdges);
     window.network.fit();
 }
 
@@ -862,6 +1227,7 @@ function escapeHtml(str){
 }
 
 function destroyNetwork(){
+    if(typeof NeighborhoodFocus !== 'undefined') NeighborhoodFocus.detach();
     if(window.network && typeof window.network.destroy === 'function'){
         try{ window.network.destroy(); }catch(e){ /* already torn down */ }
     }
@@ -1153,17 +1519,19 @@ function generateNetwork(raw) {
         }
     };
     nodesView = new vis.DataView(nodesData,{filter:nodesFilter});
-   
+    edgesData = new vis.DataSet(edges);
+
     var data = {
         nodes: nodesView,
-        edges: edges
+        edges: edgesData
     };  
     
     document.getElementById('togglePhysics').checked = true;
     document.getElementById('toggleTree').checked = false;
 
     network = new vis.Network(container, data, getThemedNetworkOptions());
-    
+    NeighborhoodFocus.attach(network, nodesData, edgesData);
+
     network.on("click", function (params) {
         if(params.nodes.length > 0){
             const n_id = params.nodes[0];
@@ -1213,6 +1581,8 @@ function generateNetwork(raw) {
                 if(nodesFilter(nodesData.get(this.inner_id))){
                     network.focus(this.inner_id,focusOptions);
                     network.setSelection({nodes:[this.inner_id]});
+                    // setSelection fires no event, so run the focus pass by hand
+                    NeighborhoodFocus.apply();
                 }
                 
             });

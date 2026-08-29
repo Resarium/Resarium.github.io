@@ -283,6 +283,19 @@ body.light-mode .filter-toggle:hover {
     border-color: #ff0000;
 }
 
+.icon-btn.is-active,
+body.light-mode .icon-btn.is-active {
+    background: var(--color-accent);
+    color: #000;
+    border-color: var(--color-accent);
+}
+.icon-btn.is-active:hover,
+body.light-mode .icon-btn.is-active:hover {
+    background: color-mix(in srgb, var(--color-accent) 70%, #000);
+    color: #000;
+    border-color: var(--color-accent);
+}
+
 /* Toggle Feature */
 .toggle-btn { display: none; }
 .filter-toggle {
@@ -493,6 +506,11 @@ details[open] > summary { background: #666; }
            title="Caution! Complex networks can crash your browser tab">
     <label for="toggleTree" class="filter-toggle">Tree Layout</label>
 
+    <button id="btnFocusMode" class="icon-btn is-active" aria-pressed="true"
+            title="Highlight neighbors only: ON">
+        <i data-lucide="focus"></i>
+    </button>
+
     <button id="btnCenterView" class="icon-btn" title="Center View">
         <i data-lucide="locate-fixed"></i>
     </button>
@@ -562,6 +580,7 @@ document.addEventListener('DOMContentLoaded', function () {
             renderWelcomeNetwork();   // no map loaded: rebuild so colors follow the theme
         } else if (typeof network !== 'undefined' && typeof getThemedNetworkOptions === 'function') {
             network.setOptions(getThemedNetworkOptions());
+            if (window.NeighborhoodFocus) window.NeighborhoodFocus.refresh();
         }
     });
 	
