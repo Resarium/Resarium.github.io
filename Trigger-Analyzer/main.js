@@ -1098,6 +1098,14 @@ function generateNetwork(raw) {
     L.innerHTML = '';
     nodesData = new vis.DataSet(nodes);
 
+    // Render arrow even if trigger is disabled on all difficulties
+    const matchesDifficulty = (node) => {
+        if(!node.easy && !node.normal && !node.hard) return true;
+        return (node.easy && nodeFilterOptions.easy)
+            || (node.normal && nodeFilterOptions.normal)
+            || (node.hard && nodeFilterOptions.hard);
+    };
+
     const nodesFilter = (node) => {
         // Triggers
         if(node.house != undefined){
@@ -1112,7 +1120,7 @@ function generateNetwork(raw) {
                 }
                 if(flag) return false;
             }
-            return (node.easy && nodeFilterOptions.easy) || (node.normal && nodeFilterOptions.normal) || (node.hard && nodeFilterOptions.hard);
+            return matchesDifficulty(node);
         }else{
             return nodeFilterOptions.variables;
         }
