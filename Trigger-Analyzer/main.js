@@ -484,12 +484,18 @@ function displayVariableInfo(raw, info) {
     const kind     = isGlobal ? 'Global Variable' : 'Local Variable';
     const usage    = getVariableUsageIndex()[scope];
 
+    // Locals have an initial value, display the node's state as a color
+    const initHtml = raw.initValue === undefined
+        ? '<span style="opacity:.6;">n/a (not stored in the map)</span>'
+        : `<span style="color:${getVariableColor(raw.initValue)};font-weight:600;">`
+          + `${raw.initValue}&nbsp;(${isVariableSet(raw.initValue) ? 'set' : 'clear'})</span>`;
+
     const head = document.createElement('div');
     head.innerHTML = `
         <div class='listItem'><b>${kind}</b></div>
         <div class='listItem'>Name:&nbsp;${raw.label}</div>
         <div class='listItem'>ID:&nbsp;${varId}</div>
-        <div class='listItem'>Initial Value:&nbsp;${raw.initValue !== undefined ? raw.initValue : '<span style="opacity:.6;">n/a (not stored in the map)</span>'}</div>`;
+        <div class='listItem'>Initial Value:&nbsp;${initHtml}</div>`;
     info.appendChild(head);
 
     info.appendChild(makeVariableUsageSection(
@@ -1004,6 +1010,19 @@ const getTriggerColor = (type) => {
     }
 };
 
+// A local variable is a fixed value of either clear (0) or set (1)
+// Node color is decided once and never has to be recalculated
+const isVariableSet = (initValue) => {
+    const n = parseInt(initValue, 10);
+    return !isNaN(n) && n !== 0;
+};
+
+const getVariableColor = (initValue) => {
+    const root = getComputedStyle(document.body);
+    const name = isVariableSet(initValue) ? '--variable-set' : '--variable-clear';
+    return root.getPropertyValue(name).trim();
+};
+
 //  Replace the old createWelcomeNetworkData
 function createWelcomeNetworkData() {
     const css = getComputedStyle(document.body);
@@ -1015,7 +1034,8 @@ function createWelcomeNetworkData() {
         destroy: getTriggerColor('destroy'),
         force:   getTriggerColor('force'),
         link:    getTriggerColor('link'),
-        global:  getTriggerColor('global')
+        global:  getTriggerColor('global'),
+        varClear: getVariableColor(0)
     };
 
     const ONCE   = '\u2609'; // persistence 1 - one time / AND
@@ -1073,7 +1093,14 @@ function createWelcomeNetworkData() {
         // Variables
         caption('capB', 1240, -450, 'Triggers through variables'),
         node('b_t1',  860, -240, 'Trigger'),
-        node('b_lv', 1240, -240, 'Local Variable', { shape: 'diamond' }),
+        node('b_lv', 1240, -240, 'Local Variable', {
+            shape: 'diamond',
+            color: {
+                border: C.varClear,
+                highlight: { border: C.varClear },
+                hover:     { border: C.varClear }
+            }
+        }),
         node('b_t2', 1620, -240, 'Trigger'),
         node('b_t3',  860,  200, 'Trigger'),
         node('b_gv', 1240,  200, 'Global Variable', {
@@ -1990,7 +2017,8 @@ var LegendPanel = (function () {
             { title: 'Nodes', rows: [
                 [boxSwatch(NODE_BORDER), 'Trigger that is <b>enabled by default</b>'],
                 [boxSwatch(DISABLED),    'Trigger that is <b>disabled by default</b>'],
-                [polySwatch('18,2 33,' + MID + ' 18,21 3,' + MID, NODE_BORDER), 'Local variable'],
+                [polySwatch('18,2 33,' + MID + ' 18,21 3,' + MID, 'var(--variable-clear)'), 'Local variable that is <b>clear</b> by default (0)'],
+                [polySwatch('18,2 33,' + MID + ' 18,21 3,' + MID, 'var(--variable-set)'),   'Local variable that is <b>set</b> by default  (1)'],
                 [polySwatch('18,3 33,20 3,20', 'var(--variable-global)'),       'Global variable'],
                 [glyphSwatch(ONCE),   'Persistence 1, can loop in specific cases. Every event on all tagged objects must be satisfied'],
                 [glyphSwatch(REPEAT), 'Persistence 2, can loop forever. Can be used as a pulse if it disables itself']
@@ -2315,15 +2343,22 @@ function parseText(data){
 
     for(var item in config.VariableNames){
         var temp = config.VariableNames[item].split(',');
+        const initValue = temp[1];
+        const varColor   = getVariableColor(initValue);
         nodes.set(
             'L'+item, 
             {
                 id: 'L'+item,
                 label: temp[0],
-                initValue: temp[1],
+                initValue: initValue,
                 shape:"diamond", 
                 mass: 4,
-                neighbour: new Set()
+                neighbour: new Set(),
+                color: {
+                    border: varColor,
+                    highlight: { border: varColor },
+                    hover:     { border: varColor }
+                }
             }
         );
     }
