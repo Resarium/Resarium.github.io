@@ -76,6 +76,38 @@ Event and action definitions live in `fadata.json`, which has two sections, `eve
 
 > **Note:** `ini_parse.js` overwrites `fadata.json` with only what is in `fadata.ini`. That removes the Phobos entries and any wording edits made directly in `fadata.json`, so keep a backup first.
 
+## House colors
+
+Trigger owners and TeamType owners are shown in their house color in the info panel and the team panel. The color comes from `Color=` of the matching house listed under `[Houses]` in the map (a house with the same name, or one whose `Country=` is that name), looked up in `colors.ini`. Country sections under `[Countries]` are not used.
+
+`colors.ini` lists the color names from the game's `[Colors]` section, one per line, and can be edited by hand:
+
+```ini
+[Colors]
+Gold=#ffd100            ; Yellow MP06*
+```
+
+The values are the true colors. On screen each one is lightened on the dark theme or darkened on the light theme, keeping its hue, until it is readable against that background. When a `Color=` is not in the list, the analyzer tries an approximation, in this order:
+
+1. A numbered variant of a known color, for example `Purple4` is shown as `Purple`.
+2. A known color name inside the name, for example `MyDarkRed` is shown as `DarkRed`.
+3. A plain color word from the `[Aliases]` section, for example `Blue` is shown as `NeonBlue`.
+
+Approximated colors are marked with `~`. If nothing matches, or no house under `[Houses]` matches or it has no `Color=`, the name keeps the normal text color. Hover the house name to see which case applies.
+
+## Script actions
+
+The team panel lists the lines of the team's ScriptType. Each line shows the action's short name and its parameter in readable form, for example a waypoint, a local variable with its name, or the team a "Change team" line switches to. Hover a line to see the long description.
+
+Action names and descriptions live in `scripts.ini`, under `[ScriptActions]`, in the map editor's format:
+
+```ini
+[ScriptActions]
+3=3 Move to waypoint,2,0,1,Orders the team to move to the given waypoint. ...
+```
+
+The second value is the parameter type, which decides how the parameter is shown. The header of `scripts.ini` lists the supported types. The file covers Red Alert 2 and Yuri's Revenge (0–64), Ares (53–55 improved, 65–70) and Phobos (10000–10104, 12000–12002, 14000–14004, 16000–16005, 18000–18071). Actions that are not in the file are shown as "Unknown action".
+
 ## Built with
 
 - [vis.js Network](https://visjs.github.io/vis-network/docs/network/) for rendering the graph.

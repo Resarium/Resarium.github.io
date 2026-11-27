@@ -66,6 +66,216 @@ function getSection(id) {
 
 const EMPTY_SECTION = { name: "", entries: [], obj: {}, occurrences: 0 };
 
+// =========================================================
+//  House colors: a house's Color= looked up in colors.ini
+// =========================================================
+var HouseColors = (function () {
+    let colors = null;     // lower-case name -> { name, label, rgb }
+    let aliases = {};      // lower-case word -> color name
+
+    // colors.ini: [Colors] holds ColorName=#RRGGBB ; comment, [Aliases] holds word=ColorName
+    function parseColorsIni(text) {
+        let section = '';
+        text.split(/\r?\n/).forEach(line => {
+            const clean = line.replace(/;.*$/, '').trim();
+            if (!clean) return;
+            const sec = /^\[([^\]]+)\]$/.exec(clean);
+            if (sec) { section = sec[1].trim().toLowerCase(); return; }
+            const eq = clean.indexOf('=');
+            if (eq < 1) return;
+            const key = clean.slice(0, eq).trim();
+            const value = clean.slice(eq + 1).trim();
+            if (section === 'colors') {
+                const hex = /^#?([0-9a-f]{6})$/i.exec(value);
+                if (hex) colors[key.toLowerCase()] = { name: key, label: key, rgb: '#' + hex[1].toLowerCase() };
+                else console.log('colors.ini: ignoring ' + key + '=' + value + ' (expected #RRGGBB)');
+            } else if (section === 'aliases') {
+                aliases[key.toLowerCase()] = value;
+            }
+        });
+    }
+
+    fetch('./colors.ini')
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(text => { colors = {}; parseColorsIni(text); })
+        .catch(err => console.log('colors.ini did not load, houses keep the default text color.', err));
+
+    // Exact name, then an approximation, then nothing (caller keeps the baseline color)
+    function resolve(colorName) {
+        if (!colors || !colorName) return null;
+        const raw = String(colorName).trim();
+        const key = raw.toLowerCase();
+        if (colors[key]) return { ...colors[key], exact: true };
+
+        // 1. Numbered variant of a known color: "Purple4" -> "Purple"
+        const base = key.replace(/[\s_\-]*\d+$/, '');
+        if (base !== key && colors[base]) return { ...colors[base], exact: false };
+
+        // 2. Longest known color name inside the name: "MyDarkRed" -> "DarkRed"
+        let best = null;
+        Object.keys(colors).forEach(k => {
+            if (k.length >= 3 && key.indexOf(k) > -1 && (!best || k.length > best.length)) best = k;
+        });
+        if (best) return { ...colors[best], exact: false };
+
+        // 3. A plain color word: "Blue" -> NeonBlue
+        const word = Object.keys(aliases).find(w => key.indexOf(w) > -1);
+        if (word && colors[String(aliases[word]).toLowerCase()]) {
+            return { ...colors[String(aliases[word]).toLowerCase()], exact: false };
+        }
+        return null;
+    }
+
+    // ---- Theme-aware shades ------------------------------------------------
+    // A house color is drawn as two shades: one for the dark theme and one for the light theme.
+    // Each keeps the original hue and is only made lighter (dark theme) or darker (light theme)
+    // until it reaches a readable contrast against that theme's background.
+    const MIN_CONTRAST = 4.5;   // WCAG AA for normal text
+    const shadeCache = new Map();
+
+    function hexToRgb(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    function rgbToHex(rgb) {
+        return '#' + rgb.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+    }
+    function rgbToHsl([r, g, b]) {
+        r /= 255; g /= 255; b /= 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        const l = (max + min) / 2;
+        if (max === min) return [0, 0, l];
+        const d = max - min;
+        const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        let h;
+        if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+        else if (max === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        return [h / 6, s, l];
+    }
+    function hslToRgb([h, s, l]) {
+        if (s === 0) return [l * 255, l * 255, l * 255];
+        const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        const p = 2 * l - q;
+        const f = t => {
+            if (t < 0) t += 1; if (t > 1) t -= 1;
+            if (t < 1 / 6) return p + (q - p) * 6 * t;
+            if (t < 1 / 2) return q;
+            if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+            return p;
+        };
+        return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255];
+    }
+    function contrast(a, b) {
+        const la = relativeLuminance(a), lb = relativeLuminance(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+    function themeBackground(varName, fallback) {
+        const v = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+        return /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;
+    }
+    // Lighten (towards the light background's opposite) or darken a color until it reads well on bg
+    function readableOn(hex, bg) {
+        if (contrast(hex, bg) >= MIN_CONTRAST) return hex;
+        const lighten = relativeLuminance(bg) < 0.5;
+        const [h, s, l0] = rgbToHsl(hexToRgb(hex));
+        let best = hex;
+        for (let i = 1; i <= 50; i++) {
+            const l = lighten ? l0 + (1 - l0) * i / 50 : l0 * (1 - i / 50);
+            best = rgbToHex(hslToRgb([h, s, l]));
+            if (contrast(best, bg) >= MIN_CONTRAST) break;
+        }
+        return best;
+    }
+    function shades(hex) {
+        if (!shadeCache.has(hex)) {
+            shadeCache.set(hex, {
+                dark:  readableOn(hex, themeBackground('--bg-dark', '#212121')),
+                light: readableOn(hex, themeBackground('--bg-light', '#f0f0f0'))
+            });
+        }
+        return shadeCache.get(hex);
+    }
+    // Inline style carrying both shades; CSS picks the one for the active theme
+    function shadeStyle(hex) {
+        const sh = shades(hex);
+        return `--house-color-dark:${sh.dark};--house-color-light:${sh.light}`;
+    }
+
+    function relativeLuminance(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => {
+            v /= 255;
+            return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    }
+
+    // The house section to read Color= from. Only houses listed under [Houses] count, not
+    // [Countries]: first a house with exactly this name, then a house whose Country= is this name.
+    function findHouse(name) {
+        const list = getSection('Houses');
+        if (!list) return null;
+        const houses = list.entries
+            .filter(e => /^\d+$/.test(e.key))
+            .map(e => String(e.value).trim())
+            .filter(Boolean);
+        const key = name.toLowerCase();
+        let match = houses.find(h => h.toLowerCase() === key);
+        if (!match) {
+            match = houses.find(h => {
+                const sec = getSection(h);
+                return sec && sec.obj && String(sec.obj.Country || '').trim().toLowerCase() === key;
+            });
+        }
+        if (!match) return null;
+        const sec = getSection(match);
+        return sec ? { name: match, sec } : null;
+    }
+
+    // Color info for a house value (trigger owner, TeamType House=): { rgb, exact, style, adjusted, title }
+    // when a color was found, otherwise { rgb: null, title } explaining why.
+    function colorFor(house) {
+        const name = String(house == null ? '' : house).trim();
+        const found = name ? findHouse(name) : null;
+        const sec = found && found.sec;
+        const colorName = sec && sec.obj ? String(sec.obj.Color || '').trim() : '';
+        const c = resolve(colorName);
+        const via = found && found.name.toLowerCase() !== name.toLowerCase() ? ' (house ' + found.name + ')' : '';
+        if (!c) {
+            const why = !name ? 'No house set.'
+                      : !found ? name + ' is not listed under [Houses], so its color is unknown.'
+                      : !colorName ? 'House ' + found.name + ' has no Color= set.'
+                      : 'Color=' + colorName + via + ' is not in colors.ini.';
+            return { rgb: null, title: why };
+        }
+        const sh = shades(c.rgb);
+        const adjusted = (sh.dark !== c.rgb || sh.light !== c.rgb)
+            ? ` Shown as ${sh.dark} on the dark theme and ${sh.light} on the light theme for readability.` : '';
+        return {
+            rgb: c.rgb,
+            exact: c.exact,
+            style: shadeStyle(c.rgb),
+            adjusted: adjusted,
+            title: c.exact
+                ? `Color=${colorName}${via} (${c.label}, ${c.rgb})`
+                : `Color=${colorName}${via} is not in colors.ini; shown as the closest match, ${c.name} (${c.rgb})`
+        };
+    }
+
+    // House name in the house's color
+    function html(house) {
+        const safe = escapeHtml(String(house == null ? '' : house).trim());
+        const c = colorFor(house);
+        if (!c.rgb) return `<span class="house-name" title="${escapeHtml(c.title)}">${safe}</span>`;
+        return `<span class="house-name has-color" style="${c.style}" title="${escapeHtml(c.title + c.adjusted)}">`
+             + `${safe}${c.exact ? '' : '<span class="house-approx">~</span>'}</span>`;
+    }
+
+    return { resolve, colorFor, html, shades };
+})();
+window.HouseColors = HouseColors;
+
 function parseINIString(data) {
     setMapText(data);
     if (!window._iniConfig) {
@@ -131,6 +341,151 @@ function colorizeVal(v) {
   return `<span>${s}</span>`;
 }
 
+// TeamType VeteranLevel: number followed by the rank name, colored by rank
+const VETERAN_LEVELS = { 1: 'Rookie', 2: 'Veteran', 3: 'Elite' };
+function veteranHtml(v) {
+  const s = String(v).trim();
+  const name = VETERAN_LEVELS[parseInt(s, 10)];
+  if (!name || !/^\d+$/.test(s)) return `<span>${escapeHtml(s)}</span>`;
+  return `<span class="vet vet-${name.toLowerCase()}">${s} (${name})</span>`;
+}
+
+// =========================================================
+//  Script actions (scripts.ini): names and descriptions for ScriptType lines
+// =========================================================
+var ScriptActions = (function () {
+    let actions = null;          // id -> { name, ptype, desc }
+    let targetTypes = {};        // Phobos target type# -> name
+    // Value-name lists from scripts.ini, by ParamType
+    const LIST_SECTIONS = {
+        attacktargettypes: 1, unloadtypes: 4, facingtypes: 15,
+        structurechoices: 16, talkbubbletypes: 18, missiontypes: 19
+    };
+    let valueLists = {};         // ParamType -> { value -> name }
+
+    function parse(text) {
+        actions = {};
+        let section = '';
+        text.split(/\r?\n/).forEach(line => {
+            const t = line.trim();
+            if (!t || t.charAt(0) === ';') return;
+            const sec = /^\[([^\]]+)\]$/.exec(t);
+            if (sec) { section = sec[1].trim().toLowerCase(); return; }
+            const eq = t.indexOf('=');
+            if (eq < 1) return;
+            const key = t.slice(0, eq).trim();
+            const value = t.slice(eq + 1).trim();
+            if (section === 'scriptactions') {
+                // Name,ParamType,0,1,Description (the description may contain commas)
+                const parts = value.split(',');
+                if (parts.length < 2) return;
+                const name = parts[0].trim().replace(/^\d+\s+/, '');
+                actions[key] = {
+                    name: name,
+                    ptype: parseInt(parts[1], 10) || 0,
+                    desc: parts.slice(4).join(',').trim()
+                };
+            } else if (section === 'phobostargettypes') {
+                targetTypes[key] = value;
+            } else if (LIST_SECTIONS[section] != null) {
+                const pt = LIST_SECTIONS[section];
+                (valueLists[pt] = valueLists[pt] || {})[key] = value;
+            }
+        });
+    }
+
+    fetch('./scripts.ini')
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(parse)
+        .catch(err => console.log('scripts.ini did not load, ScriptType lines are shown raw.', err));
+
+    // N-th entry of a numbered list section such as [ScriptTypes] or [TeamTypes]
+    function listEntry(section, index) {
+        const sec = getSection(section);
+        if (!sec || !sec.obj) return null;
+        const id = extractIdToken(sec.obj[String(index)]);
+        return id || null;
+    }
+    function sectionName(id) {
+        const sec = id ? getSection(id) : null;
+        return sec && sec.obj && sec.obj.Name ? String(sec.obj.Name) : '';
+    }
+    function localName(index) {
+        const sec = getSection('VariableNames');
+        const v = sec && sec.obj ? sec.obj[String(index)] : null;
+        return v ? String(v).split(',')[0] : '';
+    }
+    const withName = (label, name) => name ? `${label} (${name})` : label;
+
+    // Readable text for a parameter value
+    function describeParam(id, ptype, raw) {
+        const value = String(raw == null ? '' : raw).trim();
+        const n = parseInt(value, 10);
+        if (!Number.isFinite(n)) return value;
+        switch (ptype) {
+            case 1: case 4: case 15: case 18: case 19: {
+                // Number followed by its name from the matching scripts.ini list
+                const name = (valueLists[ptype] || {})[String(n)];
+                return name ? `${n} (${name})` : String(n);
+            }
+            case 2:  return String(n);   // waypoint, shown as the bare number
+            case 3:  return 'Line ' + n;
+            case 5:  return String(n);   // global variable number (the action name says which kind)
+            case 14: return withName(String(n), localName(n));   // local variable number and name
+            case 6: {
+                const sid = listEntry('ScriptTypes', n);
+                return withName('Script #' + n, sid ? sid + (sectionName(sid) ? ' ' + sectionName(sid) : '') : '');
+            }
+            case 7: {
+                const tid = listEntry('TeamTypes', n);
+                return withName('Team #' + n, tid ? tid + (sectionName(tid) ? ' ' + sectionName(tid) : '') : '');
+            }
+            case 100: return withName('Target type ' + n, targetTypes[String(n)]);
+            case 101: return 'AITargetTypes #' + n;
+            case 110: {
+                // Phobos 18000-18071: low 16 bits = variable, high 16 bits = value or source variable
+                const block = Math.floor((id - 18000) / 24);
+                const global = ((id - 18000) % 24) >= 12;
+                const varIndex = n & 0xFFFF;
+                let high = (n >>> 16) & 0xFFFF;
+                if (high > 32767) high -= 65536;
+                const target = global ? String(varIndex) : withName(String(varIndex), localName(varIndex));
+                const source = block === 0 ? 'value ' + high
+                             : block === 1 ? 'from ' + withName(String(high), localName(high))
+                             : 'from ' + high;
+                return target + ', ' + source;
+            }
+            case 16: {
+                // Building index (low 16 bits) + target choice (high 16 bits)
+                const pick = (valueLists[16] || {})[String((n >>> 16) & 0xFFFF)];
+                return 'Building #' + (n & 0xFFFF) + (pick ? ' (' + pick + ')' : '');
+            }
+            case 22: return n === 0 ? '' : String(n);
+            default: return String(n);
+        }
+    }
+
+    // One ScriptType line "action,argument" -> { name, param, title, known }
+    function describe(lineValue) {
+        const parts = String(lineValue).split(',');
+        const id = parseInt(parts[0], 10);
+        const arg = parts.slice(1).join(',');
+        const a = actions ? actions[String(id)] : null;
+        if (!a) {
+            return {
+                id, known: false,
+                name: actions ? 'Unknown action ' + id : 'Action ' + id,
+                param: arg.trim(),
+                title: actions ? 'Action ' + id + ' is not in scripts.ini.' : 'scripts.ini did not load.'
+            };
+        }
+        return { id, known: true, name: a.name, param: describeParam(id, a.ptype, arg), title: id + ': ' + a.desc + '\nRaw: ' + lineValue };
+    }
+
+    return { describe, isLoaded: () => !!actions };
+})();
+window.ScriptActions = ScriptActions;
+
 function showteamInfoRaw(teamId, anchorEvent) {
   hideteamInfo();
 
@@ -158,6 +513,47 @@ function showteamInfoRaw(teamId, anchorEvent) {
     : [{ key: "(not set)", value: "" }];
 
 // Unified panel
+  // ScriptType column: each numbered line as "action name  parameter", long description on hover
+  function renderScriptColumn(id, entries) {
+    const safe = Array.isArray(entries) ? entries : [];
+    const lines = safe.filter(e => /^\d+$/.test(e.key)).sort((a, b) => a.key - b.key);
+    const other = safe.filter(e => !/^\d+$/.test(e.key));
+    const idLabel = id ? `[${escapeHtml(id)}]` : `(not set)`;
+    const rows = lines.map(e => {
+      const d = ScriptActions.describe(e.value);
+      return `
+        <div class="script-line${d.known ? '' : ' is-unknown'}" title="${escapeHtml(d.title)}">
+          <span class="script-no">${Number(e.key) + 1}</span>
+          <span class="script-name">${escapeHtml(d.name)}</span>
+          <span class="script-param">${escapeHtml(d.param)}</span>
+        </div>`;
+    }).join('');
+    const head = other.map(e => `
+        <div style="display:flex; justify-content:space-between; gap:8px;">
+          <span>${escapeHtml(e.key)}</span><span>${escapeHtml(e.value)}</span>
+        </div>`).join('');
+    return `
+      <div style="
+        flex:1 1 320px; min-width:280px; display:flex; flex-direction:column;
+        border-right:1px solid var(--input-border-dark);
+      ">
+        <div style="padding:6px 10px; font-weight:600; letter-spacing:.4px;
+                    border-bottom:1px solid var(--input-border-dark);">
+          ScriptType
+        </div>
+        <div style="padding:6px 10px; font-family:var(--mono, 'Inter', sans-serif); font-size:10px;
+                    font-weight:600; border-bottom:1px solid var(--input-border-dark);">
+          ${idLabel}
+        </div>
+        <div style="flex:1; overflow:auto; padding:8px;
+                    font-family:var(--mono, 'Inter', sans-serif); font-size:12px; line-height:1.35;">
+          ${head}
+          ${rows ? '<div class="script-lines">' + rows + '</div>' : '<div style="opacity:.6;font-style:italic;">No script lines</div>'}
+        </div>
+      </div>
+    `;
+  }
+
   function renderPeekColumn(title, id, entries) {
     const safe = Array.isArray(entries) ? entries : [{ key: "(not set)", value: "" }];
     const idLabel = id ? `[${id}]` : `(not set)`;
@@ -180,9 +576,12 @@ function showteamInfoRaw(teamId, anchorEvent) {
           ${safe.map(e => {
             const wpNum = isWaypointKey(e.key) ? waypointToNumber(e.value) : null;
             if (wpNum === null) {
+              const shown = /^house$/i.test(e.key) ? HouseColors.html(e.value)
+                          : /^veteranlevel$/i.test(e.key) ? veteranHtml(e.value)
+                          : colorizeVal(e.value);
               return `
             <div style="display:flex; justify-content:space-between; gap:8px;">
-              <span>${e.key}</span><span>${colorizeVal(e.value)}</span>
+              <span>${e.key}</span><span>${shown}</span>
             </div>`;
             }
             const rawWp = escapeHtml(String(e.value).trim());
@@ -220,7 +619,9 @@ function showteamInfoRaw(teamId, anchorEvent) {
       box-shadow: 0 8px 28px rgba(0,0,0,0.4);
       overflow:hidden;">
       ${renderPeekColumn("TeamType", cleanId, bundle.team.entries)}
-      ${renderPeekColumn("ScriptType", scriptId, scriptEntries)}
+      ${bundle.script && bundle.script.entries.length
+          ? renderScriptColumn(scriptId, bundle.script.entries)
+          : renderPeekColumn("ScriptType", scriptId, scriptEntries)}
       ${renderPeekColumn("TaskForce", tfId, tfEntries)}
     </div>
   `;
@@ -332,16 +733,41 @@ function makeDraggable(containerEl, handleSelector, onDragEnd) {
 }
 
 // Clickable IDs
+// A TeamType reference, drawn like the trigger chips: its Name= followed by the ID.
+// Clicking it opens the team panel (handled by the document click listener at the end of this file).
 function makeTeamIdSpan(id) {
   const clean = String(id).trim();
+  const team = getSection(clean);
+  const teamName = team && team.obj ? String(team.obj.Name || '').trim() : '';
+
   const span = document.createElement("span");
-  span.className = "team-link";
+  span.className = "team-link ref-chip ref-team";
   span.dataset.teamId = clean;
-  span.textContent = clean;
-  span.style.color = "var(--color-accent)";
-  span.style.cursor = "pointer";
-  span.style.textDecoration = "underline";
-  span.addEventListener("click", function (e) { showteamInfoRaw(clean, e); });
+  span.setAttribute('role', 'button');
+  span.tabIndex = 0;
+  span.title = team ? 'Show TeamType ' + clean : 'TeamType ' + clean + ' is not in this map';
+  if (!team) span.classList.add('is-missing');
+
+  // Drawn in the color of the team's House=, like house names
+  if (team && team.obj) {
+    const c = HouseColors.colorFor(team.obj.House);
+    if (c.rgb) {
+      span.classList.add('has-color');
+      span.setAttribute('style', c.style);
+    }
+    span.title += ' (House: ' + (team.obj.House || 'not set') + '). ' + c.title + (c.adjusted || '');
+  }
+
+  const name = document.createElement('span');
+  name.className = 'ref-name';
+  name.textContent = teamName || clean;
+  span.appendChild(name);
+  if (teamName) {
+    const idEl = document.createElement('span');
+    idEl.className = 'ref-id';
+    idEl.textContent = clean;
+    span.appendChild(idEl);
+  }
   return span;
 }
 
@@ -462,7 +888,6 @@ function makeVariableUsageSection(title, records, emptyText) {
 
         d.appendChild(document.createTextNode('Team '));
         d.appendChild(makeTeamIdSpan(g.teamId));
-        if (g.teamName) d.appendChild(document.createTextNode(` ${g.teamName}`));
 
         const tail = document.createElement('span');
         tail.style.opacity = '.75';
@@ -473,6 +898,40 @@ function makeVariableUsageSection(title, records, emptyText) {
         wrap.appendChild(d);
     });
 
+    return wrap;
+}
+
+// Triggers on the other end of a variable's links. side 'from': triggers pointing at the variable
+// (they change it); side 'to': triggers the variable points at (they check it).
+function triggersLinkedToVariable(nodeId, side) {
+    const ids = new Set();
+    if (typeof edgesData === 'undefined' || !edgesData) return [];
+    edgesData.forEach(e => {
+        if (side === 'from' && e.to === nodeId) ids.add(e.from);
+        if (side === 'to' && e.from === nodeId) ids.add(e.to);
+    });
+    return Array.from(ids).filter(id => { const n = getNode(id); return n && n.house != undefined; });
+}
+
+function makeTriggerRefSection(title, ids, emptyText) {
+    const wrap = document.createElement('details');
+    wrap.open = true;
+    const summary = document.createElement('summary');
+    summary.innerHTML = `${title}&nbsp;(${ids.length})`;
+    wrap.appendChild(summary);
+    if (!ids.length) {
+        const d = document.createElement('div');
+        d.className = 'listItem';
+        d.innerHTML = `<span style="opacity:.6;font-style:italic;">${emptyText}</span>`;
+        wrap.appendChild(d);
+        return wrap;
+    }
+    ids.forEach(id => {
+        const d = document.createElement('div');
+        d.className = 'listItem';
+        d.appendChild(makeRefChip(id));
+        wrap.appendChild(d);
+    });
     return wrap;
 }
 
@@ -497,6 +956,11 @@ function displayVariableInfo(raw, info) {
         <div class='listItem'>ID:&nbsp;${varId}</div>
         <div class='listItem'>Initial Value:&nbsp;${initHtml}</div>`;
     info.appendChild(head);
+
+    info.appendChild(makeTriggerRefSection('Changed by trigger(s)', triggersLinkedToVariable(raw.id, 'from'),
+        'No trigger changes this variable.'));
+    info.appendChild(makeTriggerRefSection('Checked by trigger(s)', triggersLinkedToVariable(raw.id, 'to'),
+        'No trigger checks this variable.'));
 
     info.appendChild(makeVariableUsageSection(
         'Set by Team(s)',
@@ -1167,6 +1631,21 @@ function getWelcomeNetworkOptions() {
     return opts;
 }
 
+// vis-network rescales the view when its container changes size, so dragging a divider
+// or resizing the window would zoom the graph. Undo that: keep the zoom level and the
+// point at the centre of the view, so resizing only shows more or less of the graph.
+function keepZoomOnResize(net) {
+    if (!net || typeof net.on !== 'function') return;
+    net.on('resize', function () {
+        // Fires inside setSize before vis applies its own rescale, so this is still the old zoom
+        const scale = net.getScale();
+        Promise.resolve().then(function () {
+            if (window.network !== net) return;
+            net.moveTo({ position: net.getViewPosition(), scale: scale, animation: false });
+        });
+    });
+}
+
 function renderWelcomeNetwork() {
     if (typeof vis === 'undefined') return;
     const container = document.getElementById('nodeGraph');
@@ -1184,12 +1663,106 @@ function renderWelcomeNetwork() {
         getWelcomeNetworkOptions()
     );
     NeighborhoodFocus.attach(window.network, welcomeNodes, welcomeEdges);
+    keepZoomOnResize(window.network);
     window.network.fit();
 }
 
 window.createWelcomeNetworkData = createWelcomeNetworkData;
 window.getWelcomeNetworkOptions = getWelcomeNetworkOptions;
 window.renderWelcomeNetwork = renderWelcomeNetwork;
+
+// =========================================================
+//  Status bar: load state, progress, counts and issues
+// =========================================================
+var StatusBar = (function () {
+    const el = (id) => document.getElementById(id);
+    let msgTimer = null;
+
+    function setState(text, kind) {
+        const s = el('statusState');
+        if (!s) return;
+        s.textContent = text || '';
+        s.classList.toggle('is-busy',  kind === 'busy');
+        s.classList.toggle('is-error', kind === 'error');
+    }
+
+    // pct: 0-100 shows the bar, null hides it
+    function setProgress(pct) {
+        const bar = el('statusProgress');
+        if (!bar) return;
+        if (pct == null) { bar.hidden = true; return; }
+        bar.hidden = false;
+        bar.firstElementChild.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    }
+
+    function setCounts(c) {
+        const out = el('statusCounts');
+        if (!out) return;
+        if (!c) { out.textContent = ''; return; }
+        const part = (n, word, shown) =>
+            n + ' ' + word + (n === 1 ? '' : 's')
+            + (shown != null && shown !== n ? ' (' + shown + ' shown)' : '');
+        out.textContent = [
+            part(c.triggers, 'trigger', c.triggersShown),
+            part(c.variables, 'variable', c.variablesShown),
+            part(c.links, 'link')
+        ].join(' \u00b7 ');
+    }
+
+    // Short-lived note next to the counts. kind: 'warning' | 'error' | undefined
+    function message(text, kind, ms) {
+        const m = el('statusMessage');
+        if (!m) return;
+        clearTimeout(msgTimer);
+        m.textContent = text || '';
+        m.title = text || '';
+        m.classList.toggle('is-warning', kind === 'warning');
+        m.classList.toggle('is-error',   kind === 'error');
+        if (text && ms) msgTimer = setTimeout(function () { message(''); }, ms);
+    }
+
+    // t: { errors, warnings, total } from IssuesPanel
+    function setIssues(t, text) {
+        const b = el('statusIssues');
+        if (!b) return;
+        b.hidden = !t || !t.total;
+        if (b.hidden) return;
+        b.textContent = '\u26A0 ' + text;
+        b.classList.toggle('has-errors', t.errors > 0);
+    }
+
+    function init() {
+        const b = el('statusIssues');
+        if (b) b.addEventListener('click', function () {
+            if (window.IssuesPanel) window.IssuesPanel.open();
+        });
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+
+    return { setState, setProgress, setCounts, message, setIssues };
+})();
+window.StatusBar = StatusBar;
+
+// Recount nodes after a load or a filter change
+function updateStatusCounts() {
+    if (typeof nodesData === 'undefined' || !nodesData || typeof raw === 'undefined' || !raw) {
+        StatusBar.setCounts(null);
+        return;
+    }
+    let triggers = 0, variables = 0, triggersShown = 0, variablesShown = 0;
+    nodesData.forEach(function (n) { if (n.house != undefined) triggers++; else variables++; });
+    if (typeof nodesView !== 'undefined' && nodesView) {
+        nodesView.forEach(function (n) { if (n.house != undefined) triggersShown++; else variablesShown++; });
+    }
+    StatusBar.setCounts({
+        triggers, variables, triggersShown, variablesShown,
+        links: edgesData ? edgesData.length : 0
+    });
+}
+
+const TREE_WARN_NODES = 300;
 
 // Global options for filters
 var nodeFilterOptions = {
@@ -1207,30 +1780,45 @@ document.getElementById('toggleHard').onchange = quickFilter('hard');
 function quickFilter(str){
     return function (e){
         nodeFilterOptions[str] = e.target.checked;
-        nodesView.refresh();
+        if (typeof nodesView !== 'undefined' && nodesView) nodesView.refresh();
+        updateStatusCounts();
     };
 }
 
 // Global physics
 var pc = document.getElementById("togglePhysics");
 pc.addEventListener("change", (e) =>{
+    if (!window.network) return;
     network.setOptions({physics:{enabled:e.target.checked}});
+    StatusBar.message(e.target.checked ? 'Physics on' : 'Physics off: the graph stays where it is', null, 3000);
 });
 var sb = document.getElementById('btnAbort');
 sb.addEventListener("click",(e)=>{
+    if (!window.network) return;
     network.stopSimulation();
+    StatusBar.setProgress(null);
+    if (typeof raw !== 'undefined' && raw) StatusBar.setState('Layout stopped');
+    StatusBar.message('Layout stopped. Turn Physics off to keep nodes where they are.', null, 5000);
 });
 var tree = document.getElementById('toggleTree');
 tree.addEventListener('change', (e) => {
+    if (!window.network) return;
     const themedOptions = e.target.checked ? getThemedTreeOptions() : getThemedNetworkOptions();
     network.setOptions(themedOptions);
 
     document.getElementById('togglePhysics').checked = true;
     network.fit();
+
+    const count = (typeof nodesView !== 'undefined' && nodesView) ? nodesView.length : 0;
+    if (e.target.checked && count > TREE_WARN_NODES) {
+        StatusBar.message(`Tree layout on ${count} nodes can be slow. Press Stop if the page stops responding.`, 'warning', 10000);
+    } else {
+        StatusBar.message(e.target.checked ? 'Tree layout on' : 'Tree layout off', null, 3000);
+    }
 });
 
 document.getElementById("btnCenterView").addEventListener("click", function () {
-    network.fit();
+    if (window.network) network.fit();
 });
 
 var fadata = new XMLHttpRequest();
@@ -1279,17 +1867,29 @@ function loadMapFile(file){
 
     var info = document.getElementById('info');
     var reader = new FileReader();
+    var nameEl = document.getElementById('mapFileName');
+    if(nameEl){
+        nameEl.textContent = file.name;
+        nameEl.title = file.name;
+        nameEl.classList.add('is-loaded');
+    }
+    StatusBar.message('');
+    StatusBar.setCounts(null);
+    StatusBar.setState('Reading ' + file.name + '\u2026', 'busy');
 
     reader.onerror = function(error){
         console.log(error);
         IssuesPanel.clear();
         info.innerHTML = "<div class='yellow'>Could not read that file.</div>";
+        StatusBar.setState('Could not read ' + file.name, 'error');
+        StatusBar.setProgress(null);
         resetMapFileInput();
     };
 
     reader.onload = function(e){
         document.getElementById('searchMenu').value = '';
-        info.innerHTML = 'File detected, attempting to load...';
+        info.innerHTML = 'Loading map\u2026';
+        StatusBar.setState('Parsing ' + file.name + '\u2026', 'busy');
         IssuesPanel.clear();
 
         var stage = 'parse';
@@ -1302,6 +1902,11 @@ function loadMapFile(file){
             console.log(error);
             raw = undefined;
             IssuesPanel.clear();
+            StatusBar.setProgress(null);
+            StatusBar.setCounts(null);
+            StatusBar.setState(stage === 'parse'
+                ? 'Could not parse ' + file.name
+                : 'Could not draw the graph for ' + file.name, 'error');
             info.innerHTML = `
                 <div class='yellow'>${stage === 'parse'
                     ? 'Could not parse that map file.'
@@ -1355,24 +1960,433 @@ window.addEventListener('drop', function(e){
     loadMapFile(e.dataTransfer.files[0]);
 });
 
-// Search filter function
-function searchFilterFunc(){
-    var input = document.getElementById('searchMenu');
-    var filter = input.value.toLowerCase();
-    var info = document.getElementById('info');
-    
-    var nl = document.getElementById('triggerList')
-    nl = nl.getElementsByTagName('div');
-    var info = document.getElementById('info');
-    for(i=0;i<nl.length;i++){
-        
-        if((nl[i].innerHTML + nl[i].inner_id).toLowerCase().indexOf(filter)>-1){
-            nl[i].style.display = "";
+// =========================================================
+//  Trigger / variable list: sections, flags, selection, search
+// =========================================================
+var TriggerList = (function(){
+    const SECTIONS = [
+        { key: 'triggers', title: 'Triggers' },
+        { key: 'locals',   title: 'Local variables' },
+        { key: 'globals',  title: 'Global variables' }
+    ];
+
+    let sections = {};          // key -> { details, countEl, rows: [], total }
+    let selectedId = null;
+    let searchTimer = null;
+    let applyingSearch = false;
+
+    const listEl = () => document.getElementById('triggerList');
+    const searchEl = () => document.getElementById('searchMenu');
+
+    function savedOpen(){
+        try { return (typeof readLayout === 'function' && readLayout().listOpen) || {}; }
+        catch (e) { return {}; }
+    }
+    function saveOpen(key, open){
+        if (applyingSearch || (searchEl() && searchEl().value.trim())) return;   // search opens/closes sections on its own
+        const state = savedOpen();
+        state[key] = open;
+        try { if (typeof writeLayout === 'function') writeLayout({ listOpen: state }); } catch (e) {}
+    }
+
+    function sectionOf(node){
+        if (node.house != undefined) return 'triggers';
+        return String(node.id).charAt(0) === 'G' ? 'globals' : 'locals';
+    }
+
+    function flag(cls, title){
+        const el = document.createElement('span');
+        el.className = cls;
+        el.title = title;
+        return el;
+    }
+
+    function makeRow(node, key){
+        const row = document.createElement('div');
+        row.className = 'listItem list-row';
+        row.dataset.id = node.id;
+
+        const name = document.createElement('span');
+        name.className = 'row-name';
+        name.innerHTML = node.label;   // labels carry the persistence glyph markup
+        row.appendChild(name);
+
+        if (key === 'triggers'){
+            row.title = 'Trigger ID: ' + node.id;
+            const flags = document.createElement('span');
+            flags.className = 'row-flags';
+            flags.appendChild(flag('diff-dot diff-easy'   + (node.easy   ? ' is-on' : ''), 'Easy: '   + (node.easy   ? 'on' : 'off')));
+            flags.appendChild(flag('diff-dot diff-normal' + (node.normal ? ' is-on' : ''), 'Normal: ' + (node.normal ? 'on' : 'off')));
+            flags.appendChild(flag('diff-dot diff-hard'   + (node.hard   ? ' is-on' : ''), 'Hard: '   + (node.hard   ? 'on' : 'off')));
+            flags.appendChild(flag('state-square ' + (node.disabled ? 'is-disabled' : 'is-enabled'),
+                node.disabled ? 'Disabled by default' : 'Enabled by default'));
+            row.appendChild(flags);
         }else{
-            nl[i].style.display = "none";
+            const num = String(node.id).slice(1);
+            row.title = (key === 'globals' ? 'Global' : 'Local') + ' variable ' + num;
+            const idEl = document.createElement('span');
+            idEl.className = 'row-id';
+            idEl.textContent = num;
+            row.appendChild(idEl);
+        }
+        row._search = (plainLabel(node.label) + ' ' + node.id + ' ' + String(node.id).slice(1)).toLowerCase();
+        return row;
+    }
+
+    function build(nodes){
+        const list = listEl();
+        if (!list) return;
+        list.innerHTML = '';
+        sections = {};
+        selectedId = null;
+
+        const buckets = { triggers: [], locals: [], globals: [] };
+        nodes.forEach(n => buckets[sectionOf(n)].push(n));
+        const byNumber = (a, b) => parseInt(String(a.id).slice(1)) - parseInt(String(b.id).slice(1));
+        buckets.locals.sort(byNumber);
+        buckets.globals.sort(byNumber);
+
+        const open = savedOpen();
+        SECTIONS.forEach(sec => {
+            const items = buckets[sec.key];
+            const details = document.createElement('details');
+            details.className = 'list-section';
+            details.dataset.section = sec.key;
+            details.open = open[sec.key] !== false;
+
+            const summary = document.createElement('summary');
+            summary.appendChild(document.createTextNode(sec.title + ' '));
+            const countEl = document.createElement('span');
+            countEl.className = 'list-count';
+            summary.appendChild(countEl);
+            details.appendChild(summary);
+
+            const body = document.createElement('div');
+            body.className = 'list-rows';
+            const rows = items.map(n => makeRow(n, sec.key));
+            if (!rows.length){
+                const empty = document.createElement('div');
+                empty.className = 'list-placeholder';
+                empty.textContent = 'None in this map.';
+                body.appendChild(empty);
+            }
+            rows.forEach(r => body.appendChild(r));
+            details.appendChild(body);
+            details.addEventListener('toggle', () => saveOpen(sec.key, details.open));
+            list.appendChild(details);
+
+            sections[sec.key] = { details, countEl, rows, total: rows.length };
+            countEl.textContent = '(' + rows.length + ')';
+        });
+
+        const q = searchEl() ? searchEl().value : '';
+        if (q.trim()) search(q);
+    }
+
+    function markSelected(id){
+        const list = listEl();
+        if (!list) return;
+        const prev = list.querySelector('.list-row.is-selected');
+        if (prev) prev.classList.remove('is-selected');
+        selectedId = id == null ? null : String(id);
+        if (selectedId == null) return;
+        const row = list.querySelector('.list-row[data-id="' + CSS.escape(selectedId) + '"]');
+        if (!row) return;
+        row.classList.add('is-selected');
+        const details = row.closest('details');
+        if (details && !details.open){
+            applyingSearch = true;
+            details.open = true;
+            setTimeout(() => { applyingSearch = false; }, 0);
+        }
+        if (row.style.display !== 'none') row.scrollIntoView({ block: 'nearest' });
+    }
+
+    function search(value){
+        const q = String(value || '').trim().toLowerCase();
+        applyingSearch = true;
+        const open = savedOpen();
+        Object.keys(sections).forEach(key => {
+            const sec = sections[key];
+            let shown = 0;
+            sec.rows.forEach(r => {
+                const hit = !q || r._search.indexOf(q) > -1;
+                r.style.display = hit ? '' : 'none';
+                if (hit) shown++;
+            });
+            sec.countEl.textContent = q ? '(' + shown + ' of ' + sec.total + ')' : '(' + sec.total + ')';
+            sec.details.open = q ? shown > 0 : open[key] !== false;
+        });
+        setTimeout(() => { applyingSearch = false; }, 0);
+        if (window.StatusBar){
+            if (q){
+                let hits = 0; Object.keys(sections).forEach(k => sections[k].rows.forEach(r => { if (r.style.display !== 'none') hits++; }));
+                StatusBar.message(hits + ' match' + (hits === 1 ? '' : 'es') + ' for "' + value.trim() + '"', hits ? null : 'warning');
+            }else{
+                StatusBar.message('');
+            }
         }
     }
+
+    function init(){
+        const list = listEl();
+        if (list) list.addEventListener('click', function(e){
+            const row = e.target.closest && e.target.closest('.list-row');
+            if (row) selectNodeById(row.dataset.id);
+        });
+        const box = searchEl();
+        if (box){
+            box.addEventListener('input', function(){
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(() => search(box.value), 120);
+            });
+            box.addEventListener('keydown', function(e){
+                if (e.key === 'Escape' && box.value){ box.value = ''; search(''); }
+            });
+        }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+
+    return { build, markSelected, search };
+})();
+window.TriggerList = TriggerList;
+
+// Kept for compatibility with any old inline handler
+function searchFilterFunc(){
+    TriggerList.search(document.getElementById('searchMenu').value);
 }
+
+// =========================================================
+//  Clickable references and selection history
+// =========================================================
+
+function getNode(id){
+    return (typeof nodesData !== 'undefined' && nodesData) ? nodesData.get(String(id)) : null;
+}
+
+// Node labels can carry markup (persistence glyphs), so read them as plain text
+function plainLabel(label){
+    var tmp = document.createElement('div');
+    tmp.innerHTML = String(label == null ? '' : label);
+    return tmp.textContent.trim();
+}
+
+function nodeKind(node){
+    if (!node) return '';
+    if (node.house != undefined) return 'trigger';
+    return String(node.id).charAt(0) === 'G' ? 'global' : 'local';
+}
+
+const KIND_NAMES = { trigger: 'Trigger', local: 'Local variable', global: 'Global variable' };
+
+// A clickable chip naming a trigger or variable. Falls back to plain text when the id has no node.
+function makeRefChip(id, fallbackText){
+    var node = getNode(id);
+    if (!node){
+        var plain = document.createElement('span');
+        plain.textContent = fallbackText != null ? fallbackText : id;
+        return plain;
+    }
+    var kind = nodeKind(node);
+    var shownId = kind === 'trigger' ? node.id : String(node.id).slice(1);
+    var chip = document.createElement('span');
+    chip.className = 'ref-chip ref-' + kind;
+    chip.dataset.ref = node.id;
+    chip.setAttribute('role', 'button');
+    chip.tabIndex = 0;
+    chip.title = 'Go to ' + KIND_NAMES[kind].toLowerCase() + ' ' + shownId;
+
+    var name = document.createElement('span');
+    name.className = 'ref-name';
+    name.textContent = plainLabel(node.label) || shownId;
+    var idEl = document.createElement('span');
+    idEl.className = 'ref-id';
+    idEl.textContent = shownId;
+    chip.appendChild(name);
+    chip.appendChild(idEl);
+    return chip;
+}
+
+// Which displayed parameters point at variables, by event/action type.
+// Returns { paramIndex: nodeId }. Trigger IDs are matched against the node list instead.
+function varId(num, isGlobal){
+    var g = (typeof isGlobal === 'boolean') ? isGlobal : parseInt(isGlobal) == 1;
+    return (g ? 'G' : 'L') + String(num).trim();
+}
+function eventVarRefs(type, p){
+    var out = {};
+    if (type == 36 || type == 37) out[0] = varId(p[0], false);
+    if (type == 27 || type == 28) out[0] = varId(p[0], true);
+    if (type >= 500 && type <= 535){
+        var block = Math.floor((type - 500) / 12);
+        out[0] = varId(p[0], ((type - 500) % 12) >= 6);
+        if (block == 1) out[1] = varId(p[1], false);
+        if (block == 2) out[1] = varId(p[1], true);
+    }
+    return out;
+}
+function actionVarRefs(type, p){
+    var out = {};
+    switch (Number(type)){
+        case 56: case 57: out[1] = varId(p[1], false); break;
+        case 28: case 29: out[1] = varId(p[1], true); break;
+        case 501: case 502: out[1] = varId(p[1], p[4]); break;
+        case 503: out[1] = varId(p[1], p[2]); break;
+        case 504: out[1] = varId(p[1], p[4]); out[3] = varId(p[3], p[5]); break;
+        case 513:
+            if (parseInt(p[2]) == 3) out[3] = varId(p[3], false);
+            if (parseInt(p[2]) == 4) out[3] = varId(p[3], true);
+            break;
+    }
+    return out;
+}
+
+// A parameter value as a chip when it names a trigger or variable, otherwise as text
+// fadata.json [ParamTypes] code for a TeamType parameter
+const TEAM_PARAM_TYPE = 7;
+
+function makeParamNode(value, refId){
+    var v = String(value == null ? '' : value).trim();
+    if (refId && getNode(refId)) return makeRefChip(refId, v);
+    var asTrigger = getNode(v);
+    if (asTrigger && asTrigger.house != undefined) return makeRefChip(v, v);
+    return document.createTextNode(v);
+}
+
+var SelectionHistory = (function(){
+    var stack = [];
+    var index = -1;
+    var onCurrent = false;   // false while the info panel shows something that is not stack[index]
+    const MAX = 200;
+
+    function push(id){
+        if (onCurrent && stack[index] === id) return;
+        stack = stack.slice(0, index + 1);
+        stack.push(id);
+        if (stack.length > MAX) stack.shift();
+        index = stack.length - 1;
+        onCurrent = true;
+    }
+    function canBack(){ return index > 0 || (!onCurrent && index >= 0); }
+    function canForward(){ return index < stack.length - 1; }
+    function back(){
+        if (!canBack()) return;
+        if (onCurrent) index--;
+        selectNodeById(stack[index], { push: false });
+    }
+    function forward(){
+        if (!canForward()) return;
+        index++;
+        selectNodeById(stack[index], { push: false });
+    }
+    function left(){ onCurrent = false; }
+    function arrived(){ onCurrent = true; }
+    function reset(){ stack = []; index = -1; onCurrent = false; }
+    function previousLabel(){
+        var id = onCurrent ? stack[index - 1] : stack[index];
+        var n = getNode(id);
+        return n ? plainLabel(n.label) : '';
+    }
+    function nextLabel(){
+        var n = getNode(stack[index + 1]);
+        return n ? plainLabel(n.label) : '';
+    }
+    return { push, back, forward, left, arrived, reset, canBack, canForward, previousLabel, nextLabel };
+})();
+
+// Show a trigger or variable in the info panel, and select it in the graph when it is visible.
+// opts.push: add to history (default true). opts.focus: move the camera to it (default true).
+function selectNodeById(id, opts){
+    opts = opts || {};
+    var node = getNode(id);
+    if (!node) return;
+    if (opts.push === false) SelectionHistory.arrived(); else SelectionHistory.push(node.id);
+    displayInfo(node);
+
+    var visible = typeof nodesView !== 'undefined' && nodesView && nodesView.get(node.id);
+    if (!window.network) return;
+    if (visible){
+        if (opts.focus !== false) network.focus(node.id, focusOptions);
+        network.setSelection({ nodes: [node.id] });
+        NeighborhoodFocus.apply();
+    }else{
+        network.unselectAll();
+        NeighborhoodFocus.apply();
+        StatusBar.message('This one is hidden by the difficulty filter, so it is not selected in the graph.', 'warning', 5000);
+    }
+}
+
+function makeInfoNav(node){
+    var nav = document.createElement('div');
+    nav.className = 'info-nav';
+
+    var back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'info-nav-btn';
+    back.dataset.nav = 'back';
+    back.innerHTML = '&larr; Back';
+    back.disabled = !SelectionHistory.canBack();
+    back.title = back.disabled ? 'Nothing to go back to'
+        : 'Back to ' + SelectionHistory.previousLabel() + ' (Alt+Left)';
+
+    var fwd = document.createElement('button');
+    fwd.type = 'button';
+    fwd.className = 'info-nav-btn';
+    fwd.dataset.nav = 'forward';
+    fwd.innerHTML = 'Forward &rarr;';
+    fwd.disabled = !SelectionHistory.canForward();
+    fwd.title = fwd.disabled ? 'Nothing to go forward to'
+        : 'Forward to ' + SelectionHistory.nextLabel() + ' (Alt+Right)';
+
+    nav.appendChild(back);
+    nav.appendChild(fwd);
+    if (node){
+        var kind = document.createElement('span');
+        kind.className = 'info-nav-kind';
+        kind.textContent = KIND_NAMES[nodeKind(node)] || '';
+        nav.appendChild(kind);
+    }
+    return nav;
+}
+
+(function wireReferences(){
+    function init(){
+        var info = document.getElementById('info');
+        if (!info) return;
+        info.addEventListener('click', function(e){
+            var t = e.target.closest ? e.target : null;
+            if (!t) return;
+            var chip = t.closest('[data-ref]');
+            if (chip){ selectNodeById(chip.dataset.ref); return; }
+            var nav = t.closest('[data-nav]');
+            if (nav && !nav.disabled){
+                if (nav.dataset.nav === 'back') SelectionHistory.back(); else SelectionHistory.forward();
+            }
+        });
+        info.addEventListener('keydown', function(e){
+            var team = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.team-link');
+            if (team){ e.preventDefault(); showteamInfoRaw(team.dataset.teamId, e); return; }
+            if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-ref]')){
+                e.preventDefault();
+                selectNodeById(e.target.closest('[data-ref]').dataset.ref);
+            }
+        });
+        // Alt+Left / Alt+Right, and the mouse's back / forward buttons
+        document.addEventListener('keydown', function(e){
+            if (!e.altKey || e.ctrlKey || e.metaKey) return;
+            if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+            if (e.key === 'ArrowLeft'){ e.preventDefault(); SelectionHistory.back(); }
+            if (e.key === 'ArrowRight'){ e.preventDefault(); SelectionHistory.forward(); }
+        });
+        document.addEventListener('mouseup', function(e){
+            if (e.button === 3){ e.preventDefault(); SelectionHistory.back(); }
+            if (e.button === 4){ e.preventDefault(); SelectionHistory.forward(); }
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+})();
 
 function displayInfo(raw){
     var info = document.getElementById('info');
@@ -1380,9 +2394,14 @@ function displayInfo(raw){
         info.removeChild(info.childNodes[0]);
     }
     if(typeof(raw)=='string'){
+        SelectionHistory.left();
+        TriggerList.markSelected(null);
         info.innerHTML = raw;
+        if (SelectionHistory.canBack()) info.insertBefore(makeInfoNav(null), info.firstChild);
         return;
     }
+    info.appendChild(makeInfoNav(raw));
+    TriggerList.markSelected(raw.id);
 
     // Triggers
     if(raw.house){
@@ -1428,19 +2447,23 @@ function displayInfo(raw){
         const tags = raw.tags.join(',&nbsp')
         var repeatType = raw.repeat==0 ? 'one time OR' : raw.repeat==1 ? 'one time AND' : 'repeating OR' ;
         d1.innerHTML +=  `
-            <div class='listItem'>House: ${raw.house}</div> 
+            <div class='listItem'>House: ${HouseColors.html(raw.house)}</div> 
             <div class='listItem'>Repeat: ${raw.repeat} (${repeatType})</div>
             <div class='listItem'>Tags: ${tags} </div>`
+        var linkRow = null;
         if(raw.link.trim() != '<none>'){
-            d1.innerHTML +=  `
-            <div class='listItem'>Link Trigger: ${raw.link}</div>`
+            linkRow = document.createElement('div');
+            linkRow.className = 'listItem';
+            linkRow.appendChild(document.createTextNode('Link Trigger: '));
+            linkRow.appendChild(makeParamNode(raw.link.trim()));
         }
         var easy = raw.easy?'green':'red';
         var normal = raw.normal?'green':'red';
         var hard = raw.hard?'green':'red';
         var disabled = raw.disabled?'red':'green';
-        d1.innerHTML += `<div class='listItem'>Difficulty:&nbsp;<span class='${easy}'>Easy</span>&nbsp;&nbsp;<span class='${normal}'>Normal</span>&nbsp;&nbsp;<span class='${hard}'>Hard</span></div>`;
+        d1.innerHTML += `<div class='listItem'>Difficulty: <span class='${easy}' style='margin-right:.4em'>Easy</span> <span class='${normal}' style='margin-right:.4em'>Normal</span> <span class='${hard}'>Hard</span></div>`;
         d1.innerHTML += `<div class='listItem'>Disabled:&nbsp;<span class='${disabled}'>${raw.disabled?"True":"False"}</span></div>`;
+        if (linkRow) d1.insertBefore(linkRow, d1.children[3] || null);   // after Tags
         info.appendChild(d1);
 
         // Events
@@ -1454,19 +2477,27 @@ function displayInfo(raw){
         for(var i=0;i<(raw.events||[]).length;i++){
             var t = raw.events[i].type;
             var def = evDef(t);
+            var ev = raw.events[i];
             var d = document.createElement('div');
             d.className = 'listItem';
-            d.innerHTML += `Event ${i}: ${def.name}`;
             d.title = `${t}: ${def.description}`;
-            // Check if the event type has more than 2 variables in its parameter
-            if(def.p[0] > 0){
-                d.innerHTML += ` ${raw.events[i].p[0]} ${raw.events[i].p[1]}`;
-            }else if(raw.events[i].p.length > 1){
-                // Two-value event whose first value is unused (e.g. Phobos 606): show the second
-                d.innerHTML += ` ${raw.events[i].p[1]}`;
-            }else{
-                d.innerHTML += ` ${raw.events[i].p[0]}`
-            }
+            var evLabel = document.createElement('span');
+            evLabel.textContent = `Event ${i}: ${def.name}`;
+            d.appendChild(evLabel);
+            // Which values to show: both when the type uses P1, otherwise only the meaningful one
+            var shown;
+            if(def.p[0] > 0) shown = [0, 1];
+            else if(ev.p.length > 1) shown = [1];   // Two-value event whose first value is unused (e.g. Phobos 606)
+            else shown = [0];
+            var evRefs = eventVarRefs(t, ev.p);
+            shown.forEach(function(k){
+                if(ev.p[k] === undefined) return;
+                d.appendChild(document.createTextNode(' '));
+                // A single value is described by the P2 type; with two values, each has its own type
+                var pType = ev.p.length === 1 ? def.p[1] : def.p[k];
+                if(pType == TEAM_PARAM_TYPE) d.appendChild(makeTeamIdSpan(ev.p[k]));
+                else d.appendChild(makeParamNode(ev.p[k], evRefs[k]));
+            });
             d2.appendChild(d);
         }
 
@@ -1490,6 +2521,7 @@ function displayInfo(raw){
             var labelSpan = document.createElement('span');
             labelSpan.textContent = `Action ${i}: ${aDef.name}`;
             d.appendChild(labelSpan);
+            var acRefs = actionVarRefs(tNum, raw.actions[i].p);
 
             for (var j = 0; j < 7; j++) {
                 if (aDef.p[j] > 0) {
@@ -1502,10 +2534,10 @@ function displayInfo(raw){
 
                     var val = String(raw.actions[i].p[j]);
 
-                    if (clickableActionIds.has(tNum)) {
+                    if (clickableActionIds.has(tNum) || aDef.p[j] == TEAM_PARAM_TYPE) {
                         d.appendChild(makeTeamIdSpan(val));
                     } else {
-                        d.appendChild(document.createTextNode(val));
+                        d.appendChild(makeParamNode(val, acRefs[j]));
                     }
                 }
             }
@@ -1521,14 +2553,17 @@ function displayInfo(raw){
 function generateNetwork(raw) {
     var info = document.getElementById('info');
     IssuesPanel.set(raw.warning);
-    var warningText = IssuesPanel.summaryHtml();
-    info.innerHTML = `Parse complete, generating network graph.<br>${warningText}`;
+    const selectHint = '<div class="list-placeholder">Click a trigger or variable in the graph or the list to see its details here.</div>';
+    info.innerHTML = selectHint;
+    StatusBar.setState('Laying out graph\u2026', 'busy');
+    StatusBar.setProgress(0);
     var nodes = raw.nodes;
     var edges = raw.edges;
     const nodes_index = {};
     var L = document.getElementById('triggerList');
     L.innerHTML = '';
     nodesData = new vis.DataSet(nodes);
+    SelectionHistory.reset();
 
     // Render arrow even if trigger is disabled on all difficulties
     const matchesDifficulty = (node) => {
@@ -1570,17 +2605,15 @@ function generateNetwork(raw) {
 
     network = new vis.Network(container, data, getThemedNetworkOptions());
     NeighborhoodFocus.attach(network, nodesData, edgesData);
-
-    const overviewHtml = () =>
-        `Assets:<br>Triggers &amp; Variables: ${nodes.length}<br>Links: ${edges.length}`
-        + (warningText ? `<br>${warningText}` : '');
+    keepZoomOnResize(network);
+    updateStatusCounts();
+    TriggerList.build(nodes);
 
     network.on("click", function (params) {
         if(params.nodes.length > 0){
-            const n_id = params.nodes[0];
-            displayInfo(nodesView.get(n_id));
+            selectNodeById(params.nodes[0], { focus: false });
         }else if(params.nodes.length == 0){
-            displayInfo(overviewHtml());
+            displayInfo(selectHint);
         }
     });
 
@@ -1592,37 +2625,14 @@ function generateNetwork(raw) {
 
     // Loading progress and info display
     network.on("stabilizationProgress", function (params) {
-        info.innerText = "Loading: " + Math.round(params.iterations / params.total * 100) + '%\n';
-        info.innerText += `Assets: \nTriggers & Variables: ${nodes.length} \nLinks: ${edges.length}`
-        if(warningText) info.innerHTML += `<br>${warningText}`;
+        const pct = Math.round(params.iterations / params.total * 100);
+        StatusBar.setState('Laying out graph\u2026 ' + pct + '%', 'busy');
+        StatusBar.setProgress(pct);
     });
 
     network.once("stabilizationIterationsDone", function () {
-        
-        // Info box
-        info.innerText = `100% Loaded. \nAssets: \nTriggers & Variables: ${nodes.length} \nLinks: ${edges.length} `;
-        if(warningText) info.innerHTML += `<br>${warningText}`;
-        // Populate node list
-        var nl = document.getElementById('triggerList');
-        for(var i=0;i<nodes.length;i++){
-            var d = document.createElement('div');
-            d.className = "listItem";
-            d.title = "Trigger ID: " + nodes[i].id;
-            d.inner_id = nodes[i].id;
-            d.innerHTML = nodes[i].label;
-            d.addEventListener("click",function (e){
-                displayInfo(nodesData.get(this.inner_id));
-                // Only focus and select when the node is in current view
-                if(nodesFilter(nodesData.get(this.inner_id))){
-                    network.focus(this.inner_id,focusOptions);
-                    network.setSelection({nodes:[this.inner_id]});
-                    // setSelection fires no event, so run the focus pass by hand
-                    NeighborhoodFocus.apply();
-                }
-                
-            });
-            nl.appendChild(d); 
-        }
+        StatusBar.setState('Loaded');
+        StatusBar.setProgress(null);
     });
 };
 
@@ -1715,6 +2725,7 @@ var IssuesPanel = (function () {
         btn.classList.toggle('has-errors', t.errors > 0);
         btn.classList.toggle('has-warnings', t.errors === 0 && t.warnings > 0);
         btn.setAttribute('title', t.total ? 'Issues: ' + describe(t) : 'Issues: none found');
+        if (window.StatusBar) window.StatusBar.setIssues(t, describe(t));
     }
 
     function say(msg){

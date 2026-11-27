@@ -111,13 +111,24 @@ body.light-mode #mapFileName {
 .content {
     display: flex;
     flex-grow: 1;
+    min-height: 0;
     overflow: hidden;
 }
 
-/* Panels */
+/* Panels
+   Sizes are flex-basis percentages set by the dividers. The min/max limits below
+   keep every panel usable at any window size, including after a saved layout loads. */
+:root {
+    --panel-min-w: 200px;      /* graph and right panel */
+    --info-min-h: 100px;       /* info box */
+    --list-min-h: 100px;       /* trigger list */
+}
 #nodeGraph {
-    width: 70%;
+    flex: 0 0 70%;
+    min-width: var(--panel-min-w);
+    max-width: calc(100% - var(--panel-min-w) - 5px);
     height: 100%;
+    box-sizing: border-box;
     border: 1px solid lightgray;
     border-left: none;
     border-right: none;
@@ -132,22 +143,25 @@ body.light-mode #mapFileName {
 .right-panel {
     display: flex;
     flex-direction: column;
+    flex: 1 1 0;
+    min-width: var(--panel-min-w);
     height: 100%;
-    width: 30%;
     overflow: hidden;
     box-sizing: border-box;
 }
 
 #info, #triggerList, #searchMenu {
     border: 1px solid lightgray;
-    height: 100%;
-    width: 100%;
-}
-#info {
-    height: 360px;
-    flex-shrink: 0;
     border-left: none;
     border-right: none;
+    width: 100%;
+    box-sizing: border-box;
+}
+#info {
+    flex: 0 0 40%;
+    min-height: var(--info-min-h);
+    /* leave room for the divider (5px), the search box (36px) and the list's minimum */
+    max-height: calc(100% - 41px - var(--list-min-h));
     overflow-x: hidden; /* Hide horizontal scrollbar */
     overflow-y: auto; /* Add vertical scrollbar */
     font-size: 14px;
@@ -166,11 +180,19 @@ body.light-mode #mapFileName {
 #searchMenu::placeholder {
     color: var(--color-dark);
 }
+/* Replace the browser's focus ring, which spills over the list below, with an accent line drawn inside the box */
+#searchMenu:focus,
+#searchMenu:focus-visible {
+    outline: none;
+    box-shadow: inset 0 -2px 0 var(--color-accent);
+}
 
 body.light-mode #searchMenu::placeholder {
     color: var(--color-light);
 }
 #triggerList {
+    flex: 1 1 0;
+    min-height: 0;
     margin: 0;
     text-indent: 0;
     line-height: 1.4;
@@ -191,11 +213,62 @@ body.light-mode #searchMenu::placeholder {
 .interface {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px 10px;
     flex-wrap: wrap;
-    height: 40px;
+    flex-shrink: 0;
+    min-height: 40px;
     padding: 4px 8px;
+    box-sizing: border-box;
 }
+
+/* Toolbar groups */
+.tb-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+.tb-group-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.6;
+    margin-right: 2px;
+    cursor: default !important;
+}
+.tb-sep {
+    width: 1px;
+    align-self: stretch;
+    margin: 4px 0;
+    background: var(--input-border-dark);
+}
+body.light-mode .tb-sep { background: var(--border-light); }
+.tb-spacer { flex: 1 1 auto; }
+
+.tb-filename {
+    max-width: 260px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    opacity: 0.85;
+    cursor: default !important;
+}
+.tb-filename.is-loaded { opacity: 1; }
+
+/* Icon buttons that also carry a text label */
+.icon-btn.tb-labeled {
+    width: auto;
+    gap: 6px;
+    padding: 0 9px;
+    margin: 0;
+    font-size: 13px;
+}
+.icon-btn.tb-labeled svg { width: 17px; height: 17px; }
+.tb-primary {
+    border-color: var(--color-accent);
+}
+
 body.light-mode .interface {
     background: #eee;
     border-bottom: 1px solid var(--border-light);
@@ -213,9 +286,13 @@ body.light-mode .interface {
     cursor: pointer;
     user-select: none;
 }
+body.light-mode .interface span,
 body.light-mode .interface label {
     color: var(--color-light);
 }
+.interface .tb-text { color: inherit; }
+.interface .issues-badge,
+body.light-mode .interface .issues-badge { color: var(--issues-badge-text); }
 .interface input[type="checkbox"] {
     accent-color: var(--color-physics);
     transform: scale(1.2);
@@ -283,7 +360,8 @@ body.light-mode .filter-toggle:hover {
     height: 20px;
     display: block;
 }
-#btnAbort.icon-btn:hover {
+#btnAbort.icon-btn:hover,
+body.light-mode #btnAbort.icon-btn:hover {
     background: #4d0000;
     color: #ff0000;
     border-color: #ff0000;
@@ -305,9 +383,20 @@ body.light-mode .icon-btn.is-active:hover {
 /* Toggle Feature */
 .toggle-btn { display: none; }
 .filter-toggle {
-    display: inline-block;
-    padding: 6px 10px;
-    margin: 0 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    height: 30px;
+    padding: 0 10px;
+    margin: 0;
+    font-size: 13px;
+}
+.filter-toggle svg { width: 16px; height: 16px; display: block; }
+.filter-toggle .tb-caution {
+    width: 14px;
+    height: 14px;
+    color: var(--color-warn);
 }
 #toggleEasy:checked + .filter-toggle {
     background: var(--color-easy);
@@ -324,10 +413,17 @@ body.light-mode .icon-btn.is-active:hover {
     color: #000;
     border-color: #ff0000;
 }
-#togglePhysics:checked + .filter-toggle {
-    background: var(--color-physics);
+/* Layout switches use the same "on" look as the other toggle buttons */
+.toggle-btn:checked + .layout-toggle,
+body.light-mode .toggle-btn:checked + .layout-toggle {
+    background: var(--color-accent);
     color: #000;
-    border-color: var(--color-physics);
+    border-color: var(--color-accent);
+}
+.toggle-btn:checked + .layout-toggle .tb-caution { color: #000; }
+.toggle-btn:focus-visible + .filter-toggle {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
 }
 
 #toggleEasy:not(:checked) + .filter-toggle:hover {
@@ -411,25 +507,32 @@ body.dragging {
     user-select: none;
     -webkit-user-select: none;
 }
-.resizer {
-    width: 5px;
-    min-width: 5px;
-    cursor: col-resize;
+/* Dividers: a thin visible bar with a wider invisible grab area around it */
+.resizer,
+.horizontal-resizer {
+    position: relative;
+    flex: 0 0 5px;
     background: var(--input-border-light);
     transition: background 0.2s;
+    touch-action: none;      /* let pen and touch drag instead of scroll */
+    z-index: 5;
 }
-.resizer:hover {
+.resizer { cursor: col-resize; }
+.horizontal-resizer { cursor: row-resize; }
+.resizer::before,
+.horizontal-resizer::before {
+    content: '';
+    position: absolute;
+}
+.resizer::before { inset: 0 -5px; }              /* 15px wide grab area */
+.horizontal-resizer::before { inset: -5px 0; }   /* 15px tall grab area */
+.resizer:hover, .horizontal-resizer:hover,
+.resizer.is-active, .horizontal-resizer.is-active {
     background: #888;
 }
-
-.horizontal-resizer {
-    height: 5px;
-    min-height: 5px;
-    background: var(--input-border-light);
-    cursor: row-resize;
-}
-.horizontal-resizer:hover {
-    background: #888;
+.resizer:focus-visible, .horizontal-resizer:focus-visible {
+    outline: none;
+    background: var(--color-accent);
 }
 
 summary {
@@ -438,6 +541,7 @@ summary {
     cursor: pointer;
     padding: 5px 0 5px 5px;
     width: 100%;
+    box-sizing: border-box;   /* keep padding inside the width, or panels get a horizontal scrollbar */
     border: none;
     text-align: left;
     font-size: 14px;
@@ -448,14 +552,42 @@ summary:hover { background: #555; }
 details[open] > summary { background: #666; }
 
 /* Clickable team ID */
-#info .team-link {
-  color: var(--color-accent);
-  cursor: pointer;
-  text-decoration: underline;
+/* TeamType references use the chip style (see .ref-chip). They take the color of the
+   team's House= when it resolves, and the normal text color otherwise. */
+.ref-chip.ref-team {
+    --team-color: var(--house-color, var(--color-dark));
+    color: var(--team-color);
+    --chip-edge: color-mix(in srgb, var(--team-color) 55%, transparent);
+    background: color-mix(in srgb, var(--team-color) 10%, transparent);
 }
-#info .team-link:hover {
-  filter: brightness(1.2);
+body.light-mode .ref-chip.ref-team { --team-color: var(--house-color, var(--color-light)); }
+.ref-chip.ref-team:hover { background: color-mix(in srgb, var(--team-color) 22%, transparent); }
+.ref-chip.ref-team.is-missing { opacity: 0.6; font-style: italic; }
+
+/* TeamType VeteranLevel, colored by rank (readable on both themes) */
+#teamInfo .vet { font-weight: 600; }
+#teamInfo .vet-rookie  { color: #b0b0b0; }
+#teamInfo .vet-veteran { color: #ffb300; }
+#teamInfo .vet-elite   { color: #ff5252; }
+body.light-mode #teamInfo .vet-rookie  { color: #616161; }
+body.light-mode #teamInfo .vet-veteran { color: #9a5b00; }
+body.light-mode #teamInfo .vet-elite   { color: #c62828; }
+
+/* ScriptType lines in the team panel */
+#teamInfo .script-lines { margin-top: 0; }
+#teamInfo .script-line {
+  display: grid;
+  grid-template-columns: 2.5ch 1fr auto;   /* number starts at the same edge as the TeamType/TaskForce keys */
+  gap: 6px;
+  align-items: baseline;
+  padding: 0;
+  border-radius: 3px;
+  cursor: help;
 }
+#teamInfo .script-line:hover { background: color-mix(in srgb, var(--color-accent) 15%, transparent); }
+#teamInfo .script-no { opacity: .55; text-align: left; }
+#teamInfo .script-param { opacity: .8; text-align: right; }
+#teamInfo .script-line.is-unknown .script-name { font-style: italic; opacity: .7; }
 
 /* Team info panel */
 #teamInfo {
@@ -763,81 +895,324 @@ body.light-mode .legend-foot {
     border-color: var(--border-light);
 }
 
+/* Clickable trigger / variable references in the info panel */
+.ref-chip {
+    /* Inline block so a long name can be cut with "..." in a narrow panel. The outline is a
+       box-shadow and there is no vertical padding, so rows keep their normal height. */
+    display: inline-block;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+    padding: 0 5px;
+    --chip-edge: color-mix(in srgb, var(--color-accent) 55%, transparent);
+    box-shadow: inset 0 0 0 1px var(--chip-edge);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    color: var(--color-accent);
+    cursor: pointer;
+}
+.ref-chip:hover { background: color-mix(in srgb, var(--color-accent) 25%, transparent); }
+.ref-chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.ref-chip .ref-id { font-size: 11px; opacity: 0.7; margin-left: 4px; }
+.ref-chip.ref-local::before  { content: '\25C6'; font-size: 10px; margin-right: 4px; }
+.ref-chip.ref-global::before { content: '\25B2'; font-size: 10px; margin-right: 4px; }
+.ref-chip.ref-local,
+.ref-chip.ref-global {
+    color: var(--variable-global);
+    --chip-edge: color-mix(in srgb, var(--variable-global) 55%, transparent);
+    background: color-mix(in srgb, var(--variable-global) 10%, transparent);
+}
+body.light-mode .ref-chip.ref-local,
+body.light-mode .ref-chip.ref-global { color: #a100a1; }
+body.light-mode .ref-chip.ref-trigger { color: #0b5fb0; }
+
+/* Back / Forward bar at the top of the info panel */
+.info-nav {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 5px;
+    background: var(--bg-dark);
+    border-bottom: 1px solid var(--input-border-dark);
+}
+body.light-mode .info-nav {
+    background: var(--bg-light);
+    border-bottom-color: var(--border-light);
+}
+.info-nav-btn {
+    white-space: nowrap;
+    padding: 2px 8px;
+    font-size: 12px;
+}
+.info-nav-btn:disabled,
+.info-nav-btn:disabled:hover {
+    opacity: 0.4;
+    cursor: default;
+    color: inherit;
+    border-color: var(--input-border-dark);
+    background: transparent;
+}
+.info-nav-kind {
+    margin-left: auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.6;
+}
+
+/* Trigger / variable list */
+.list-section > summary { margin-top: 0; }
+.list-count { opacity: 0.8; font-size: 12px; }
+.list-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-right: 8px;
+    border-left: 3px solid transparent;
+}
+.list-row .row-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.list-row .row-id { font-size: 12px; opacity: 0.55; }
+.list-row.is-selected,
+.list-row.is-selected:hover {
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    border-left-color: var(--color-accent);
+}
+.row-flags {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+}
+.diff-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(127,127,127,0.35);
+}
+.diff-dot.diff-easy.is-on   { background: var(--color-easy); }
+.diff-dot.diff-normal.is-on { background: var(--color-normal); }
+.diff-dot.diff-hard.is-on   { background: var(--color-hard); }
+body.light-mode .diff-dot.diff-normal.is-on { background: #d1ba15; }
+.state-square {
+    width: 9px;
+    height: 9px;
+    margin-left: 4px;
+    box-sizing: border-box;
+}
+.state-square.is-enabled  { border: 2px solid var(--trigger-enable); }
+.state-square.is-disabled { background: var(--trigger-disable); }
+
+/* House names colored by the house's Color= (colors.ini) */
+/* Each colored house carries a dark-theme and a light-theme shade (computed in main.js
+   to stay readable on that background); pick the one for the active theme */
+.has-color { --house-color: var(--house-color-dark); }
+body.light-mode .has-color { --house-color: var(--house-color-light); }
+.house-name.has-color { color: var(--house-color); font-weight: 600; }
+.house-approx { margin-left: 2px; opacity: 0.6; font-weight: 400; }
+
+/* Status bar */
+.statusbar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-shrink: 0;
+    height: 26px;
+    padding: 0 10px;
+    border-top: 1px solid var(--input-border-dark);
+    background: var(--input-bg-dark);
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+}
+body.light-mode .statusbar {
+    background: #e6e6e6;
+    border-top-color: var(--border-light);
+}
+.sb-state { font-weight: 600; }
+.sb-state.is-error { color: var(--color-hard); }
+.sb-state.is-busy  { color: var(--color-accent); }
+.sb-progress {
+    position: relative;
+    width: 120px;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(127,127,127,0.3);
+    overflow: hidden;
+}
+.sb-progress[hidden] { display: none; }
+.sb-progress-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0;
+    background: var(--color-accent);
+    transition: width 0.15s;
+}
+.sb-counts { opacity: 0.85; }
+.sb-counts:empty, .sb-message:empty { display: none; }
+.sb-message {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.sb-message.is-warning { color: var(--color-warn-text); }
+.sb-message.is-error   { color: var(--color-hard); }
+.sb-spacer { flex: 1 1 auto; }
+.sb-issues,
+body.light-mode .sb-issues {
+    border: none;
+    background: transparent;
+    padding: 0 4px;
+    font-size: 12px;
+    color: var(--color-warn-text);
+}
+.sb-issues.has-errors,
+body.light-mode .sb-issues.has-errors { color: var(--color-hard); }
+.sb-issues:hover,
+body.light-mode .sb-issues:hover {
+    background: transparent;
+    text-decoration: underline;
+}
+.sb-issues[hidden] { display: none; }
+
+/* Narrow windows: drop the text next to toolbar icons */
+@media (max-width: 1250px) {
+    .icon-btn.tb-labeled { width: 30px; padding: 0; }
+    .tb-labeled .tb-text,
+    .layout-toggle .tb-text,
+    .tb-group-label { display: none; }
+    .tb-filename { max-width: 160px; }
+}
+
     </style>
 </head>
 
 
 <body>
 
-<!-- Final version of the Upload button and filters in index.html -->
 <div class="main">
-<div class="interface">
-    <label for="mapFileInput" class="icon-btn" title="Upload">
-        <i data-lucide="file-up"></i>
-    </label>
-    <input type="file" id="mapFileInput" accept=".map,.yrm,.mpr" autocomplete="off" style="display: none;">
+<div class="interface" role="toolbar" aria-label="Trigger Analyzer toolbar">
+    <div class="tb-group" role="group" aria-label="File">
+        <label for="mapFileInput" class="icon-btn tb-labeled tb-primary"
+               title="Open a .map, .yrm or .mpr file. You can also drop a file onto the graph.">
+            <i data-lucide="file-up"></i><span class="tb-text">Open map</span>
+        </label>
+        <input type="file" id="mapFileInput" accept=".map,.yrm,.mpr" autocomplete="off" style="display: none;">
+        <span id="mapFileName" class="tb-filename" title="No map loaded">No map loaded</span>
+    </div>
 
-    <span id="mapFileName">Upload a map file here</span>
+    <div class="tb-sep" aria-hidden="true"></div>
 
-    <input type="checkbox" id="toggleEasy" class="toggle-btn" checked autocomplete="off">
-    <label for="toggleEasy" class="filter-toggle">Easy</label>
+    <div class="tb-group" role="group" aria-label="Difficulty filter">
+        <span class="tb-group-label">Difficulty</span>
+        <input type="checkbox" id="toggleEasy" class="toggle-btn" checked autocomplete="off">
+        <label for="toggleEasy" class="filter-toggle" title="Show triggers enabled on Easy">Easy</label>
 
-    <input type="checkbox" id="toggleNormal" class="toggle-btn" checked autocomplete="off">
-    <label for="toggleNormal" class="filter-toggle">Normal</label>
+        <input type="checkbox" id="toggleNormal" class="toggle-btn" checked autocomplete="off">
+        <label for="toggleNormal" class="filter-toggle" title="Show triggers enabled on Normal">Normal</label>
 
-    <input type="checkbox" id="toggleHard" class="toggle-btn" checked autocomplete="off">
-    <label for="toggleHard" class="filter-toggle">Hard</label>
+        <input type="checkbox" id="toggleHard" class="toggle-btn" checked autocomplete="off">
+        <label for="toggleHard" class="filter-toggle" title="Show triggers enabled on Hard">Hard</label>
+    </div>
 
-    <input type="checkbox" id="togglePhysics" class="toggle-btn" checked autocomplete="off">
-    <label for="togglePhysics" class="filter-toggle">Physics</label>
+    <div class="tb-sep" aria-hidden="true"></div>
 
-    <input type="checkbox" id="toggleTree" class="toggle-btn" autocomplete="off"
-           title="Caution! Complex networks can crash your browser tab">
-    <label for="toggleTree" class="filter-toggle">Tree Layout</label>
+    <div class="tb-group" role="group" aria-label="Layout">
+        <span class="tb-group-label">Layout</span>
+        <input type="checkbox" id="togglePhysics" class="toggle-btn" checked autocomplete="off">
+        <label for="togglePhysics" class="filter-toggle layout-toggle"
+               title="Keep moving nodes apart. Turn off to freeze the graph where it is.">
+            <i data-lucide="atom"></i><span class="tb-text">Physics</span>
+        </label>
 
-    <button id="btnFocusMode" class="icon-btn is-active" aria-pressed="true"
-            title="Highlight neighbors only: ON">
-        <i data-lucide="focus"></i>
-    </button>
+        <input type="checkbox" id="toggleTree" class="toggle-btn" autocomplete="off">
+        <label for="toggleTree" class="filter-toggle layout-toggle"
+               title="Arrange triggers top to bottom. Can be very slow on large maps, and may freeze the tab.">
+            <i data-lucide="network"></i><span class="tb-text">Tree</span>
+            <i data-lucide="triangle-alert" class="tb-caution" aria-label="Can be slow on large maps"></i>
+        </label>
 
-    <button id="btnCenterView" class="icon-btn" title="Center View">
-        <i data-lucide="locate-fixed"></i>
-    </button>
+        <button id="btnAbort" class="icon-btn tb-labeled" title="Stop the layout calculation">
+            <i data-lucide="square"></i><span class="tb-text">Stop</span>
+        </button>
+    </div>
 
-    <button id="btnAbort" class="icon-btn" title="Abort Loading">
-        <i data-lucide="power-off"></i>
-    </button>
-	
-    <button id="btnIssues" class="icon-btn" title="Issues: none found"
-            aria-expanded="false" aria-controls="issuesPanel">
-        <i data-lucide="triangle-alert"></i>
-        <span id="issuesBadge" class="issues-badge" hidden>0</span>
-    </button>
+    <div class="tb-sep" aria-hidden="true"></div>
 
-    <button id="btnLegend" class="icon-btn" title="Legend: OFF"
-            aria-pressed="false" aria-expanded="false" aria-controls="legendPanel">
-        <i data-lucide="square-chart-gantt"></i>
-    </button>
+    <div class="tb-group" role="group" aria-label="View">
+        <button id="btnFocusMode" class="icon-btn tb-labeled is-active" aria-pressed="true"
+                title="Neighborhood focus on select: On">
+            <i data-lucide="focus"></i><span class="tb-text">Focus</span>
+        </button>
 
-    <button id="toggleTheme" class="icon-btn" title="Toggle Light Mode">
-        <i id="themeIcon" data-lucide="sun"></i>
-    </button>
+        <button id="btnCenterView" class="icon-btn tb-labeled" title="Zoom to fit the whole graph">
+            <i data-lucide="locate-fixed"></i><span class="tb-text">Fit view</span>
+        </button>
+    </div>
+
+    <div class="tb-spacer"></div>
+
+    <div class="tb-group" role="group" aria-label="Panels">
+        <button id="btnIssues" class="icon-btn tb-labeled" title="Issues: none found"
+                aria-expanded="false" aria-controls="issuesPanel">
+            <i data-lucide="triangle-alert"></i><span class="tb-text">Issues</span>
+            <span id="issuesBadge" class="issues-badge" hidden>0</span>
+        </button>
+
+        <button id="btnLegend" class="icon-btn tb-labeled" title="Legend"
+                aria-pressed="false" aria-expanded="false" aria-controls="legendPanel">
+            <i data-lucide="square-chart-gantt"></i><span class="tb-text">Legend</span>
+        </button>
+
+        <button id="toggleTheme" class="icon-btn" title="Toggle Light Mode">
+            <i id="themeIcon" data-lucide="sun"></i>
+        </button>
+    </div>
 </div>
 
 <div class="content">
     <div id="nodeGraph"></div>
-    <div class="resizer" id="dragHandle"></div>
+    <div class="resizer" id="dragHandle" role="separator" aria-orientation="vertical" tabindex="0"
+         aria-label="Resize graph and side panel" aria-valuemin="0" aria-valuemax="100"
+         title="Drag, or focus and use the arrow keys, to resize. Double-click or press Home to reset."></div>
     <div class="right-panel">
         <div id="info">
             Welcome to the Trigger Analyzer!<br><br>
-            Start by uploading a Red Alert 2 compatible *.map, *.yrm, or *.mpr format map file.
+            Click <b>Open map</b> or drop a Red Alert 2 compatible *.map, *.yrm or *.mpr file onto the graph.<br><br>
+            Details of the trigger or variable you select will show up here.
         </div>
-	<div class="horizontal-resizer" id="infoResizer"></div>
-        <input type="text" id='searchMenu' placeholder="Search by Trigger name or ID" oninput="searchFilterFunc()" autocomplete="off">
+        <div class="horizontal-resizer" id="infoResizer" role="separator" aria-orientation="horizontal" tabindex="0"
+             aria-label="Resize info box and list" aria-valuemin="0" aria-valuemax="100"
+             title="Drag, or focus and use the arrow keys, to resize. Double-click or press Home to reset."></div>
+        <input type="search" id='searchMenu' placeholder="Search name or ID" title="Search triggers and variables by name or ID" autocomplete="off">
         <div id="triggerList">
             <div class="list-placeholder">Triggers and variables will be listed here.</div>
         </div>
     </div>
+</div>
+
+<footer class="statusbar" id="statusBar" role="status" aria-live="polite">
+    <span id="statusState" class="sb-state">Ready. Open a map, or drop one onto the graph.</span>
+    <span id="statusProgress" class="sb-progress" hidden><span class="sb-progress-fill"></span></span>
+    <span id="statusCounts" class="sb-counts"></span>
+    <span id="statusMessage" class="sb-message"></span>
+    <span class="sb-spacer"></span>
+    <button type="button" id="statusIssues" class="sb-issues" title="Open the Issues panel" hidden></button>
+</footer>
 </div>
 
 <div id="teamInfo" style="position:absolute; inset:auto auto 0 0; display:none; z-index:9999;"></div>
@@ -905,12 +1280,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 	
-    mapFileInput.addEventListener('change', function () {
-        if (mapFileInput.files.length > 0) {
-            mapFileName.textContent = `Uploaded ${mapFileInput.files[0].name}`;
-        }
-    });
-	
     if (typeof renderWelcomeNetwork === 'function') renderWelcomeNetwork();
 });
 
@@ -937,34 +1306,46 @@ function clearLayout(keys) {
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
 
+// Panel sizes are stored as percentages. The CSS min/max limits keep them usable,
+// so a split saved on a big screen still fits a small window.
+const GRAPH_DEFAULT = 70;
+const INFO_DEFAULT  = 40;
+
 function applyGraphSplit(pct) {
-    pct = clamp(Number(pct), 15, 85);
-    document.getElementById('nodeGraph').style.width = pct + '%';
-    document.querySelector('.right-panel').style.width = (100 - pct) + '%';
+    pct = clamp(Number(pct), 5, 95);
+    document.getElementById('nodeGraph').style.flexBasis = pct + '%';
+    syncSeparator('dragHandle', pct);
     return pct;
 }
 
 function applyInfoSplit(pct) {
-    pct = clamp(Number(pct), 10, 90);
-    document.getElementById('info').style.height = pct + '%';
-    document.getElementById('triggerList').style.height = (100 - pct) + '%';
+    pct = clamp(Number(pct), 5, 95);
+    document.getElementById('info').style.flexBasis = pct + '%';
+    syncSeparator('infoResizer', pct);
     return pct;
 }
 
+function syncSeparator(id, pct) {
+    const el = document.getElementById(id);
+    if (el) el.setAttribute('aria-valuenow', Math.round(pct));
+}
+
 function resetGraphSplit() {
-    document.getElementById('nodeGraph').style.width = '';
-    document.querySelector('.right-panel').style.width = '';
+    document.getElementById('nodeGraph').style.flexBasis = '';
+    syncSeparator('dragHandle', GRAPH_DEFAULT);
     clearLayout(['graphSplit']);
 }
 
 function resetInfoSplit() {
-    document.getElementById('info').style.height = '';
-    document.getElementById('triggerList').style.height = '';
+    document.getElementById('info').style.flexBasis = '';
+    syncSeparator('infoResizer', INFO_DEFAULT);
     clearLayout(['infoSplit']);
 }
 
 (function restoreLayout() {
     const saved = readLayout();
+    syncSeparator('dragHandle', GRAPH_DEFAULT);
+    syncSeparator('infoResizer', INFO_DEFAULT);
     if (Number.isFinite(saved.graphSplit)) applyGraphSplit(saved.graphSplit);
     if (Number.isFinite(saved.infoSplit))  applyInfoSplit(saved.infoSplit);
 })();
@@ -974,50 +1355,88 @@ document.addEventListener('DOMContentLoaded', function () {
     const infoResizer  = document.getElementById('infoResizer');
     const rightPanel   = document.querySelector('.right-panel');
     const content      = document.querySelector('.content');
+    const graphEl      = document.getElementById('nodeGraph');
+    const infoEl       = document.getElementById('info');
 
-    let isDragging     = false;
-    let isDraggingInfo = false;
-    let graphSplit     = null;
-    let infoSplit      = null;
+    // Current split as rendered, after the CSS limits are applied
+    const currentGraphPct = () => graphEl.getBoundingClientRect().width / content.getBoundingClientRect().width * 100;
+    const currentInfoPct  = () => infoEl.getBoundingClientRect().height / rightPanel.getBoundingClientRect().height * 100;
 
-    function beginDrag(which) {
-        isDragging     = which === 'graph';
-        isDraggingInfo = which === 'info';
-        document.body.classList.add('dragging');
-        document.body.style.cursor = which === 'graph' ? 'col-resize' : 'row-resize';
+    // Drag position -> percentage, kept inside the same pixel limits the CSS uses
+    function graphPctAt(clientX) {
+        const rect = content.getBoundingClientRect();
+        const left = clamp(clientX - rect.left, 200, rect.width - 205);
+        return (left / rect.width) * 100;
+    }
+    function infoPctAt(clientY) {
+        const rect = rightPanel.getBoundingClientRect();
+        const up = clamp(clientY - rect.top, 100, rect.height - 141);
+        return (up / rect.height) * 100;
     }
 
-    function endDrag() {
-        if (!isDragging && !isDraggingInfo) return;
-        if (isDragging && graphSplit !== null) writeLayout({ graphSplit: graphSplit });
-        if (isDraggingInfo && infoSplit !== null) writeLayout({ infoSplit: infoSplit });
-        isDragging = isDraggingInfo = false;
-        document.body.classList.remove('dragging');
-        document.body.style.cursor = '';
-        if (window.network && typeof window.network.redraw === 'function') window.network.redraw();
-    }
+    function wire(handle, which) {
+        const apply   = which === 'graph' ? applyGraphSplit : applyInfoSplit;
+        const reset   = which === 'graph' ? resetGraphSplit : resetInfoSplit;
+        const pctAt   = which === 'graph' ? (e => graphPctAt(e.clientX)) : (e => infoPctAt(e.clientY));
+        const current = which === 'graph' ? currentGraphPct : currentInfoPct;
+        const key     = which === 'graph' ? 'graphSplit' : 'infoSplit';
+        let dragging  = null;    // pointer id while dragging
+        let last      = null;
 
-    resizer.addEventListener('mousedown', e => { beginDrag('graph'); e.preventDefault(); });
-    infoResizer.addEventListener('mousedown', e => { beginDrag('info'); e.preventDefault(); });
-
-    // Double click a divider to reset its position to default
-    resizer.addEventListener('dblclick', resetGraphSplit);
-    infoResizer.addEventListener('dblclick', resetInfoSplit);
-
-    document.addEventListener('mousemove', function (e) {
-        if (isDragging) {
-            const rect = content.getBoundingClientRect();
-            const left = clamp(e.clientX - rect.left, 200, rect.width - 200);
-            graphSplit = applyGraphSplit((left / rect.width) * 100);
-        } else if (isDraggingInfo) {
-            const rect = rightPanel.getBoundingClientRect();
-            const up = clamp(e.clientY - rect.top, 100, rect.height - 100);
-            infoSplit = applyInfoSplit((up / rect.height) * 100);
+        function end() {
+            if (dragging === null) return;
+            try { handle.releasePointerCapture(dragging); } catch (e) {}
+            dragging = null;
+            handle.classList.remove('is-active');
+            document.body.classList.remove('dragging');
+            document.body.style.cursor = '';
+            if (last !== null) writeLayout({ [key]: last });
+            if (window.network && typeof window.network.redraw === 'function') window.network.redraw();
         }
-    });
 
-    document.addEventListener('mouseup', endDrag);
-    window.addEventListener('blur', endDrag);
+        // Pointer events cover mouse, pen and touch. Capturing the pointer keeps the drag
+        // going even when it passes over the graph canvas or leaves the window.
+        handle.addEventListener('pointerdown', function (e) {
+            if (e.button !== 0) return;
+            dragging = e.pointerId;
+            last = null;
+            handle.setPointerCapture(e.pointerId);
+            handle.classList.add('is-active');
+            document.body.classList.add('dragging');
+            document.body.style.cursor = which === 'graph' ? 'col-resize' : 'row-resize';
+            e.preventDefault();
+        });
+        handle.addEventListener('pointermove', function (e) {
+            if (e.pointerId !== dragging) return;
+            last = apply(pctAt(e));
+        });
+        handle.addEventListener('pointerup', end);
+        handle.addEventListener('pointercancel', end);
+        handle.addEventListener('lostpointercapture', end);
+
+        // Double click resets to the default size
+        handle.addEventListener('dblclick', reset);
+
+        // Keyboard: arrows move 2% (Shift: 10%), Home resets
+        handle.addEventListener('keydown', function (e) {
+            const back = which === 'graph' ? 'ArrowLeft' : 'ArrowUp';
+            const fwd  = which === 'graph' ? 'ArrowRight' : 'ArrowDown';
+            if (e.key === 'Home') { reset(); e.preventDefault(); return; }
+            if (e.key !== back && e.key !== fwd) return;
+            e.preventDefault();
+            const step = e.shiftKey ? 10 : 2;
+            const rect = which === 'graph' ? content.getBoundingClientRect() : rightPanel.getBoundingClientRect();
+            const size = which === 'graph' ? rect.width : rect.height;
+            const target = current() + (e.key === fwd ? step : -step);
+            // Reuse the drag limits by converting back to a pointer position
+            const pos = (which === 'graph' ? rect.left : rect.top) + size * target / 100;
+            const pct = apply(which === 'graph' ? graphPctAt(pos) : infoPctAt(pos));
+            writeLayout({ [key]: pct });
+        });
+    }
+
+    wire(resizer, 'graph');
+    wire(infoResizer, 'info');
 });
 </script>
 

@@ -1,0 +1,65 @@
+# Changelog
+
+## 2026-11-27: UI rework
+
+### Toolbar and status bar
+- The toolbar is split into labelled groups.
+- A new status bar at the bottom shows what the analyzer is doing (loading, laying out the graph), with a progress bar.
+
+### Issues panel
+- The warnings panel no longer opens with an unneeded horizontal scrollbar.
+
+### Clickable references and Back button
+- Trigger, local variable and global variable references in the info panel can be clicked to jump to that item.
+- A Back button returns you to the trigger or variable you had selected before.
+- Reference chips no longer make their line taller than the lines without references.
+
+### Trigger list
+- The list is split into sections: Triggers, Local variables and Global variables.
+- Each trigger row reads `TRIGGER NAME ●●● ■`:
+  - three dots for Easy, Normal and Hard (green, yellow and red when the trigger is on for that difficulty),
+  - a green empty square when the trigger is enabled by default, or a red ■ when it is disabled by default.
+- Clicking in the search box no longer draws a thin white line into the list below it.
+
+### Resizable panels
+- All resizing bars were fixed. Panels respect their minimum and maximum sizes, the bars work with mouse, touch and keyboard, and the graph keeps its zoom level when a panel is resized.
+- Long text in the info panel no longer overflows when the panel is narrow.
+
+### Teams
+- Trigger events and actions that use a TeamType show the team's `Name=` next to its ID, as triggers already did.
+
+### House colors
+- Trigger and TeamType owners are colored by their house's `Color=`. The house is looked up in `[Houses]`.
+- Colors come from the new `colors.ini` file (`ColorName=#rrggbb ; comment`, grouped by color family), with an `[Aliases]` section for alternative names.
+- A color not in the list is approximated from its name. If that fails too, the text keeps the normal text color.
+- Team references in the info panel use their house color instead of the fixed orange.
+- Each color is adjusted to stay readable in both dark and light mode.
+- `colors.json` was replaced by `colors.ini`.
+
+### ScriptType info in the team panel
+- Each script line shows its line number, a short action name and a readable parameter. Hovering the line shows the long description and the raw value.
+- The action list lives in the new `scripts.ini` file and covers vanilla Red Alert 2 and Yuri's Revenge (0 to 70), Ares, and Phobos actions.
+- Parameters are shown by type:
+  - waypoints as the bare number (`83`),
+  - local variables as the number and name (`0 (Bridge down)`), global variables as the number,
+  - ScriptType and TeamType references by ID and name,
+  - Phobos variable operations as variable, value or source variable (`5 (Bridge down), value 3`, `4, from 2`),
+  - structure targets as building number and target choice (`Building #3 (Nearest)`).
+- Number lists from `scripts.ini` name the parameter value, for example `6 (Production Buildings)`:
+  - `[AttackTargetTypes]` for actions 0 and 57,
+  - `[UnloadTypes]` for action 8,
+  - `[MissionTypes]` for action 11,
+  - `[FacingTypes]` for action 42,
+  - `[StructureChoices]` for actions 46, 47 and other structure actions,
+  - `[TalkBubbleTypes]` for action 52,
+  - `[PhobosTargetTypes]` for Phobos target type actions.
+- Script lines line up with the TeamType and TaskForce columns.
+
+### TeamType veterancy
+- `VeteranLevel` shows the rank name and a rank color: `1 (Rookie)` gray, `2 (Veteran)` amber, `3 (Elite)` red. Each color has a darker version for light mode.
+
+### Documentation
+- README has new sections on house colors and script actions.
+
+### Known assumption
+- Phobos actions 18000 to 18071 are assumed to be in blocks of 24 (literal value, local variable source, global variable source), with 12 operations on a local variable followed by 12 on a global variable in each block.
