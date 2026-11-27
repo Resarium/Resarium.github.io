@@ -1238,8 +1238,16 @@ var fadata = new XMLHttpRequest();
 fadata.onreadystatechange = function () {
     if (this.readyState == 4 && this.status == 200) {
         fadata = JSON.parse(fadata.responseText);
-        events = fadata.events;
-        actions = fadata.actions;
+        // fadata.json keys each event/action by its type ID ({"0": {...}, "1": {...}}).
+        // Convert to an array indexed by type ID; older array-format files pass through unchanged.
+        const byTypeId = function(section){
+            if (Array.isArray(section)) return section;
+            var arr = [];
+            for (var id in section) arr[parseInt(id)] = section[id];
+            return arr;
+        };
+        events = byTypeId(fadata.events);
+        actions = byTypeId(fadata.actions);
     }
 };
 fadata.open('GET','./fadata.json',true);
@@ -1453,6 +1461,9 @@ function displayInfo(raw){
             // Check if the event type has more than 2 variables in its parameter
             if(def.p[0] > 0){
                 d.innerHTML += ` ${raw.events[i].p[0]} ${raw.events[i].p[1]}`;
+            }else if(raw.events[i].p.length > 1){
+                // Two-value event whose first value is unused (e.g. Phobos 606): show the second
+                d.innerHTML += ` ${raw.events[i].p[1]}`;
             }else{
                 d.innerHTML += ` ${raw.events[i].p[0]}`
             }
@@ -2462,6 +2473,25 @@ function parseText(data){
                     edges.push({from: parent_id, to: 'G' + obj.p[1], arrows: "to", color: getTriggerColor('disable'), dashes: true});
                     addGV(obj.p[1]);
                     break;
+                // Phobos: Edit Variable, Generate Random Number (p1 = variable, p4 = is global)
+                case 501:
+                case 502:
+                    writeVar(parent_id, obj.p[1], obj.p[4]);
+                    break;
+                // Phobos: Print Variable Value (p1 = variable, p2 = is global)
+                case 503:
+                    readVar(parent_id, obj.p[1], obj.p[2]);
+                    break;
+                // Phobos: Binary Operation (p1 = target, p4 = target is global, p3 = operand, p5 = operand is global)
+                case 504:
+                    writeVar(parent_id, obj.p[1], obj.p[4]);
+                    readVar(parent_id, obj.p[3], obj.p[5]);
+                    break;
+                // Phobos: Set Mission Timer Properties, modes 3/4 display a local/global variable (p3)
+                case 513:
+                    if(parseInt(obj.p[2]) == 3) readVar(parent_id, obj.p[3], 0);
+                    if(parseInt(obj.p[2]) == 4) readVar(parent_id, obj.p[3], 1);
+                    break;
             }
             // Break the loop before those can be parsed as different actions
             if(actions.length == n) break;
@@ -2504,9 +2534,31 @@ function parseText(data){
                     addGV(obj.p[0]);
                     break;
             }
+            // Phobos variable comparisons 500-535: p0 is the compared variable, p1 a number or another variable
+            if(obj.type >= 500 && obj.type <= 535){
+                const block = Math.floor((obj.type - 500) / 12); // 0 number, 1 local variable, 2 global variable
+                const isGlobal = ((obj.type - 500) % 12) >= 6;
+                readVar(parent_id, obj.p[0], isGlobal);
+                if(block == 1) readVar(parent_id, obj.p[1], false);
+                if(block == 2) readVar(parent_id, obj.p[1], true);
+            }
             events.push(obj);
         }
         return events;
+    }
+
+    // Phobos variable links, drawn like the vanilla Set links: a trigger changing a variable points at it,
+    // a variable being compared or read points at the trigger that uses it
+    function varId(num, isGlobal) {
+        const g = (typeof isGlobal === 'boolean') ? isGlobal : parseInt(isGlobal) == 1;
+        if (g) addGV(num);
+        return (g ? 'G' : 'L') + num;
+    }
+    function writeVar(parent_id, num, isGlobal) {
+        edges.push({from: parent_id, to: varId(num, isGlobal), arrows: "to", color: getTriggerColor('enable'), dashes: true});
+    }
+    function readVar(parent_id, num, isGlobal) {
+        edges.push({from: varId(num, isGlobal), to: parent_id, arrows: "to", color: getTriggerColor('enable'), dashes: true});
     }
 
     // Global Variable helper function
@@ -2551,4 +2603,4 @@ document.addEventListener('click', function(e){
   if (!link) return;
   var id = link.dataset ? link.dataset.teamId : link.getAttribute('data-team-id');
   if (id) showteamInfoRaw(id, e);
-});
+});
