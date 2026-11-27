@@ -2143,6 +2143,15 @@ var TriggerList = (function(){
             box.addEventListener('keydown', function(e){
                 if (e.key === 'Escape' && box.value){ box.value = ''; search(''); }
             });
+            // Right-click clears the text and never opens the browser's context menu
+            box.addEventListener('contextmenu', function(e){
+                e.preventDefault();
+                if (!box.value) return;
+                clearTimeout(searchTimer);
+                box.value = '';
+                search('');
+                box.focus();
+            });
         }
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -20,6 +20,7 @@
   - three dots for Easy, Normal and Hard (green, yellow and red when the trigger is on for that difficulty),
   - a green empty square when the trigger is enabled by default, or a red ■ when it is disabled by default.
 - Clicking in the search box no longer draws a thin white line into the list below it.
+- Right-clicking the search box clears it, without opening the browser's right-click menu.
 
 ### Resizable panels
 - All resizing bars were fixed. Panels respect their minimum and maximum sizes, the bars work with mouse, touch and keyboard, and the graph keeps its zoom level when a panel is resized.
