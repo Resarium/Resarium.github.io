@@ -2510,6 +2510,17 @@ function displayInfo(raw){
         info.appendChild(d3);
 
         var clickableActionIds = new Set([4, 5, 7, 80, 104, 107]);
+        // Actions whose last value is a number rather than a waypoint, and how to show it
+        var fmtSeconds = n => { var sec = Number(n) / 15; return (Number.isFinite(sec) ? +sec.toFixed(1) : n) + ' seconds'; };
+        var P6_NUMBER_ACTIONS = {
+            106: n => n,                    // tech level
+            115: n => n + ' frames',        // flash cameo duration
+            129: n => n + '%',              // superweapon charge, 0-100%
+            131: n => n + ' frames',        // flash buildings duration
+            132: fmtSeconds,                // recharge time, 15 frames = 1 in-game second
+            133: null,                      // only the superweapon is used
+            146: n => n                     // auxiliary power amount
+        };
         for (var i = 0; i < (raw.actions||[]).length; i++) {
             var tRaw = raw.actions[i].type;
             var tNum = Number(tRaw);
@@ -2526,6 +2537,14 @@ function displayInfo(raw){
             for (var j = 0; j < 7; j++) {
                 if (aDef.p[j] > 0) {
                     d.appendChild(document.createTextNode(' '));
+                    if (j == 6 && tNum in P6_NUMBER_ACTIONS) {
+                        // Last value is a number here, not a waypoint (or unused)
+                        var fmt = P6_NUMBER_ACTIONS[tNum];
+                        if (fmt) {
+                            d.appendChild(document.createTextNode(fmt(String(raw.actions[i].p[j]))));
+                        }
+                        continue;
+                    }
                     if (j == 6) {
                         var wpVal = raw.actions[i].p[j];
                         d.appendChild(document.createTextNode(`@${wp(wpVal)}`));
@@ -2533,6 +2552,17 @@ function displayInfo(raw){
                     }
 
                     var val = String(raw.actions[i].p[j]);
+
+                    if (j == 1 && (tNum === 129 || tNum === 132 || tNum === 133)) {
+                        // Index into [SuperWeaponTypes]; 0 is the first superweapon
+                        d.appendChild(document.createTextNode('Superweapon #' + val));
+                        continue;
+                    }
+                    if (j == 1 && tNum === 131 && val.trim() === '0') {
+                        // No building type set
+                        d.lastChild.remove();
+                        continue;
+                    }
 
                     if (clickableActionIds.has(tNum) || aDef.p[j] == TEAM_PARAM_TYPE) {
                         d.appendChild(makeTeamIdSpan(val));
