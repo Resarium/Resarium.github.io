@@ -64,9 +64,11 @@
   - 131 Flash Buildings of Type and 115 Flash Cameo in frames (`CAOILR 80 frames`),
   - 132 Superweapon Set Recharge Time in in-game seconds (frames divided by 15),
   - 129 Set Superweapon Charge as a percentage (`50%`),
-  - 106 Set Tech Level and 146 Add auxiliary power as a plain number.
+  - 106 Set Tech Level as a plain number,
+  - 146 Add auxiliary power as a signed number, green when positive (`+50`), red when negative (`-30`) and uncolored at `0`.
 - 129, 132 and 133 label the superweapon index (`Superweapon #0`), and 133 shows only the superweapon.
 - 131 hides the building type when it is 0 (not set).
+- 55 Create Radar Event shows the event type number in its radar color (magenta, gold or cyan) followed by its meaning, for example `3 (Base under attack)`.
 
 ### Documentation
 - README has new sections on house colors and script actions.

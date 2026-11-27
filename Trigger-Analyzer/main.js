@@ -2521,6 +2521,11 @@ function displayInfo(raw){
         var clickableActionIds = new Set([4, 5, 7, 80, 104, 107]);
         // Actions whose last value is a number rather than a waypoint, and how to show it
         var fmtSeconds = n => { var sec = Number(n) / 15; return (Number.isFinite(sec) ? +sec.toFixed(1) : n) + ' seconds'; };
+        // Action 55 radar event types: [color, meaning]
+        var RADAR_EVENTS = {
+            0: ['Magenta', 'Combat'], 1: ['Gold', 'Non-combat'], 2: ['Gold', 'Drop zone'],
+            3: ['Magenta', 'Base under attack'], 4: ['Magenta', 'Harvester under attack'], 5: ['Cyan', 'Enemy sighted']
+        };
         var P6_NUMBER_ACTIONS = {
             106: n => n,                    // tech level
             115: n => n + ' frames',        // flash cameo duration
@@ -2528,7 +2533,14 @@ function displayInfo(raw){
             131: n => n + ' frames',        // flash buildings duration
             132: fmtSeconds,                // recharge time, 15 frames = 1 in-game second
             133: null,                      // only the superweapon is used
-            146: n => n                     // auxiliary power amount
+            146: n => {                      // auxiliary power amount: +50 green, -30 red, 0 plain
+                var v = Number(n);
+                if (!v) return n;
+                var span = document.createElement('span');
+                span.className = v > 0 ? 'power-pos' : 'power-neg';
+                span.textContent = v > 0 ? '+' + String(n).trim().replace(/^\+/, '') : n;
+                return span;
+            }
         };
         for (var i = 0; i < (raw.actions||[]).length; i++) {
             var tRaw = raw.actions[i].type;
@@ -2550,7 +2562,8 @@ function displayInfo(raw){
                         // Last value is a number here, not a waypoint (or unused)
                         var fmt = P6_NUMBER_ACTIONS[tNum];
                         if (fmt) {
-                            d.appendChild(document.createTextNode(fmt(String(raw.actions[i].p[j]))));
+                            var shownVal = fmt(String(raw.actions[i].p[j]));
+                            d.appendChild(shownVal instanceof Node ? shownVal : document.createTextNode(shownVal));
                         }
                         continue;
                     }
@@ -2565,6 +2578,17 @@ function displayInfo(raw){
                     if (j == 1 && (tNum === 129 || tNum === 132 || tNum === 133)) {
                         // Index into [SuperWeaponTypes]; 0 is the first superweapon
                         d.appendChild(document.createTextNode('Superweapon #' + val));
+                        continue;
+                    }
+                    if (j == 1 && tNum === 55 && RADAR_EVENTS[val.trim()]) {
+                        // Radar event type, colored like the event on the radar
+                        var re = RADAR_EVENTS[val.trim()];
+                        var reSpan = document.createElement('span');
+                        reSpan.className = 'radar-' + re[0].toLowerCase();
+                        reSpan.textContent = val.trim();          // the number carries the color
+                        reSpan.title = re[0];
+                        d.appendChild(reSpan);
+                        d.appendChild(document.createTextNode(' (' + re[1] + ')'));
                         continue;
                     }
                     if (j == 1 && tNum === 131 && val.trim() === '0') {
