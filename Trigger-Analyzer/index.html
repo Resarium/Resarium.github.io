@@ -501,10 +501,11 @@ body.light-mode .listItem:hover {
 
 .green { color: rgb(0, 212, 0); font-weight: bold; }
 /* Signed power amount in trigger actions (146) */
-.power-pos { color: #17cb49; font-weight: 600; }
-.power-neg { color: #f44336; font-weight: 600; }
-body.light-mode .power-pos { color: #1b7f35; }
-body.light-mode .power-neg { color: #c62828; }
+/* ...and the words "set"/"clear" in Local is set/clear and Local Set/Clear */
+.power-pos, .word-set   { color: #17cb49; font-weight: 600; }
+.power-neg, .word-clear { color: #f44336; font-weight: 600; }
+body.light-mode .power-pos, body.light-mode .word-set   { color: #137a2c; }
+body.light-mode .power-neg, body.light-mode .word-clear { color: #c62828; }
 /* Retint Red/Green/Blue amounts (142-144): full color at 100, mixed with the text color below that */
 :root { --retint-red: #ff5252; --retint-green: #33e05a; --retint-blue: #6e8cff; }
 body.light-mode { --retint-red: #d01818; --retint-green: #137a2c; --retint-blue: #1f3fe0; }

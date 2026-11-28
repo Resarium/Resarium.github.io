@@ -2491,7 +2491,7 @@ function displayInfo(raw){
             d.className = 'listItem';
             d.title = `${t}: ${def.description}`;
             var evLabel = document.createElement('span');
-            evLabel.textContent = `Event ${i}: ${def.name}`;
+            setLabelWithSetClear(evLabel, `Event ${i}: ${def.name}`, [36, 37].includes(Number(t)));
             d.appendChild(evLabel);
             // Which values to show: both when the type uses P1, otherwise only the meaningful one
             var shown;
@@ -2557,7 +2557,7 @@ function displayInfo(raw){
             d.title = `${tRaw}: ${aDef.description}`;
 
             var labelSpan = document.createElement('span');
-            labelSpan.textContent = `Action ${i}: ${aDef.name}`;
+            setLabelWithSetClear(labelSpan, `Action ${i}: ${aDef.name}`, tNum === 56 || tNum === 57);
             d.appendChild(labelSpan);
             var acRefs = actionVarRefs(tNum, raw.actions[i].p);
 
@@ -2629,6 +2629,19 @@ function displayInfo(raw){
         // Local / global variable
         displayVariableInfo(raw, info);
     }
+}
+
+// Event/action label; for the local set/clear types the word "set" is green and "clear" red
+function setLabelWithSetClear(el, text, colorWord){
+    const m = colorWord ? /\b(set|clear)\b/i.exec(text) : null;
+    if (!m) { el.textContent = text; return; }
+    el.textContent = '';
+    el.appendChild(document.createTextNode(text.slice(0, m.index)));
+    const w = document.createElement('span');
+    w.className = /^set$/i.test(m[1]) ? 'word-set' : 'word-clear';
+    w.textContent = m[1];
+    el.appendChild(w);
+    el.appendChild(document.createTextNode(text.slice(m.index + m[1].length)));
 }
 
 // Receive nodes/edge object and generate network
