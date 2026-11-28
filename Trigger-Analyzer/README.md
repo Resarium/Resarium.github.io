@@ -12,8 +12,12 @@ Originally created by [WhensonZWS](https://github.com/whensonZWS).
 
 - Shows every trigger in a map as a node and the links between triggers (enable, disable, destroy, force and shared tags) as arrows.
 - Shows local and global variables as nodes linked to the triggers that set, clear or check them.
-- Lists each trigger's events and actions with their names, descriptions and parameters.
-- Supports vanilla, [Ares](#ares-support) and [Phobos](#phobos-support) trigger events and actions.
+- Lists each trigger's events and actions with their names, descriptions and readable parameters (waypoints as `@N`, team names, house colors, named values such as radar events or crate types).
+- Click a trigger, variable or team reference to jump to it, and use Back and Forward to return.
+- Opens a team panel with the TeamType, its ScriptType lines in plain words and its TaskForce.
+- Lists problems in an Issues panel: broken references, undeclared variables, untagged triggers, redundant events or actions, and parameters that are out of range or set where none is taken.
+- Supports vanilla, [Ares](#ares-support) and [Phobos](#phobos-support) trigger events and actions, and vanilla, Ares and Phobos script actions.
+- Works in dark and light mode, with resizable panels.
 
 ## Ares support
 
@@ -40,7 +44,7 @@ Trigger-Analyzer recognizes the trigger events and actions added by [Phobos](htt
 
 ## Running locally
 
-The tool is a static page and needs no backend, so it can be saved and used offline. Browsers block `fadata.json` from loading when `index.html` is opened directly from disk, so serve the folder with any static file server instead, for example:
+The tool is a static page and needs no backend, so it can be saved and used offline. Browsers block `fadata.ini`, `scripts.ini` and `colors.ini` from loading when `index.html` is opened directly from disk, so serve the folder with any static file server instead, for example:
 
 ```sh
 npx serve .
@@ -50,31 +54,22 @@ python -m http.server
 
 ## Trigger data
 
-Event and action definitions live in `fadata.json`, which has two sections, `events` and `actions`. Each entry is keyed by its type ID:
+Event and action definitions live in `fadata.ini`, in the map editor's format, and can be edited by hand. The definitions are maintained in this repository: vanilla *Red Alert 2* and *Yuri's Revenge*, [Ares](#ares-support) and [Phobos](#phobos-support) events and actions.
 
-```json
-{
-  "events": {
-    "0": {
-      "name": "-No Event-",
-      "description": "This is a null event. There is no need to ever use this in a real trigger.",
-      "p": [0, 0, 0]
-    }
-  },
-  "actions": {
-    "0": { "name": "-No Action-", "description": "...", "p": [0, 0, 0, 0, 0, 0, 0] }
-  }
-}
+```ini
+[EventsRA2]
+; ID=Name,P1,P2,TagNeeded,0,Description,1,1,ID
+13=Elapsed Time -,0,6,0,0,Triggers when the elapsed time has expired. ...,1,1,13
+
+[ActionsRA2]
+; ID=Name,P1,P2,P3,P4,P5,P6,UsesWaypoint,0,0,Description,1,1,ID
+27=Timer Set -,0,6,0,0,0,0,0,0,0,Set the Global Mission Timer to the value specified. ...,1,1,27
 ```
 
-- `name` and `description` are shown in the trigger info panel.
-- `p` holds the parameter types, using the `[ParamTypes]` codes from the map editor's `fadata.ini`. For events these are P1, P2 and "tag needed". For actions they are P1–P6 and "uses waypoint". A value above 0 means that parameter is shown.
-
-`fadata.json` is the main source of trigger data and can be manually edited. The vanilla and Ares definitions were originally generated from the `fadata.ini` of version 3.3.6 of the [Mental Omega](https://mentalomega.com) mod, which adds trigger types through [Ares 3.0](https://ares-developers.github.io/Ares-docs/index.html). The Phobos entries were managed by hand.
-
-`fadata.ini` isn't included in this repository. If you want to regenerate the definitions, take `fadata.ini` from a compatible map editor (for example FinalAlert 2, FA2SP or FA2SP HDM), place it next to `ini_parse.js` and run `node ini_parse.js`.
-
-> **Note:** `ini_parse.js` overwrites `fadata.json` with only what is in `fadata.ini`. That removes the Phobos entries and any wording edits made directly in `fadata.json`, so keep a backup first.
+- The name and description are shown in the trigger info panel. A name ends with ` -` when the event or action shows a parameter.
+- Commas inside a name or description are written as `%1`, as the map editor does.
+- P1, P2 and so on are `[ParamTypes]` codes. A value above 0 means that parameter is shown. For actions, `UsesWaypoint` set to 1 means the last value is a waypoint.
+- Entries are keyed by their type ID, so Ares and Phobos IDs (500 and up) can be listed in any order.
 
 ## House colors
 

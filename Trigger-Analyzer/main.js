@@ -1821,25 +1821,42 @@ document.getElementById("btnCenterView").addEventListener("click", function () {
     if (window.network) network.fit();
 });
 
-var fadata = new XMLHttpRequest();
-
-fadata.onreadystatechange = function () {
-    if (this.readyState == 4 && this.status == 200) {
-        fadata = JSON.parse(fadata.responseText);
-        // fadata.json keys each event/action by its type ID ({"0": {...}, "1": {...}}).
-        // Convert to an array indexed by type ID; older array-format files pass through unchanged.
-        const byTypeId = function(section){
-            if (Array.isArray(section)) return section;
-            var arr = [];
-            for (var id in section) arr[parseInt(id)] = section[id];
-            return arr;
-        };
-        events = byTypeId(fadata.events);
-        actions = byTypeId(fadata.actions);
-    }
-};
-fadata.open('GET','./fadata.json',true);
-fadata.send();
+// Trigger event and action definitions (fadata.ini, map editor format)
+//   [EventsRA2]  ID=Name,P1,P2,TagNeeded,0,Description,1,1,ID
+//   [ActionsRA2] ID=Name,P1,P2,P3,P4,P5,P6,UsesWaypoint,0,0,Description,1,1,ID
+// Commas inside a name or description are written as %1.
+function parseFadataIni(text){
+    const out = { events: [], actions: [] };
+    const fromIni = s => String(s == null ? '' : s).replace(/%1/g, ',');
+    let section = '';
+    text.split(/\r?\n/).forEach(function(line){
+        const t = line.trim();
+        if (!t || t.charAt(0) === ';') return;
+        const sec = /^\[([^\]]+)\]$/.exec(t);
+        if (sec) { section = sec[1].trim().toLowerCase(); return; }
+        const eq = t.indexOf('=');
+        if (eq < 1) return;
+        const id = parseInt(t.slice(0, eq), 10);
+        if (!Number.isFinite(id)) return;
+        const f = t.slice(eq + 1).split(',');
+        if (section === 'eventsra2') {
+            out.events[id] = { name: fromIni(f[0]), description: fromIni(f[5]),
+                               p: [1, 2, 3].map(i => parseInt(f[i], 10) || 0) };
+        } else if (section === 'actionsra2') {
+            out.actions[id] = { name: fromIni(f[0]), description: fromIni(f[10]),
+                                p: [1, 2, 3, 4, 5, 6, 7].map(i => parseInt(f[i], 10) || 0) };
+        }
+    });
+    return out;
+}
+fetch('./fadata.ini')
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then(function(text){
+        const data = parseFadataIni(text);
+        events = data.events;
+        actions = data.actions;
+    })
+    .catch(err => console.log('fadata.ini did not load, events and actions are shown by number only.', err));
 var events = [];
 var actions = [];
 
@@ -2252,7 +2269,7 @@ function actionVarRefs(type, p){
 }
 
 // A parameter value as a chip when it names a trigger or variable, otherwise as text
-// fadata.json [ParamTypes] code for a TeamType parameter
+// fadata.ini [ParamTypes] code for a TeamType parameter
 const TEAM_PARAM_TYPE = 7;
 
 function makeParamNode(value, refId){
@@ -2417,14 +2434,14 @@ function displayInfo(raw){
         const evDef = function(t){
             return (typeof events !== 'undefined' && events && events[t]) ? events[t] : {
                 name: 'Unknown event ' + t,
-                description: 'Not present in fadata.json',
+                description: 'Not present in fadata.ini',
                 p: [0, 0]
             };
         };
         const acDef = function(t){
             return (typeof actions !== 'undefined' && actions && actions[t]) ? actions[t] : {
                 name: 'Unknown action ' + t,
-                description: 'Not present in fadata.json',
+                description: 'Not present in fadata.ini',
                 p: [0, 0, 0, 0, 0, 0, 0]
             };
         };
@@ -2433,9 +2450,9 @@ function displayInfo(raw){
         if (typeof events === 'undefined' || !events || events.length === 0) {
             var warn = document.createElement('div');
             warn.className = 'listItem';
-            warn.innerHTML = "<span class='yellow'>fadata.json did not load, so event and "
+            warn.innerHTML = "<span class='yellow'>fadata.ini did not load, so event and "
                            + "action names are unavailable. Serve the page over http rather "
-                           + "than opening the file directly, and check that fadata.json sits "
+                           + "than opening the file directly, and check that fadata.ini sits "
                            + "next to main.js.</span>";
             info.appendChild(warn);
         }
@@ -2675,9 +2692,9 @@ function displayInfo(raw){
     }
 }
 
-// fadata.json parameter types that hold a waypoint number (shown as @N)
+// fadata.ini parameter types that hold a waypoint number (shown as @N)
 const WAYPOINT_PARAM_TYPES = new Set([30, 49]);   // 49: event 77, first value
-// fadata.json parameter types that hold a [SuperWeaponTypes] index (shown as Superweapon #N)
+// fadata.ini parameter types that hold a [SuperWeaponTypes] index (shown as Superweapon #N)
 const SUPERWEAPON_PARAM_TYPES = new Set([52]);   // event 77, second value
 
 // Waypoint shown as a colored "@N"

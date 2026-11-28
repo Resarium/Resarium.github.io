@@ -21,10 +21,12 @@
 - Actions Timer Extend / Timer Shorten color the word "extend" green and "shorten" red.
 - Actions Turn on building / Turn off building color the word "on" green and "off" red.
 
-### fadata.json
+### Trigger definitions (fadata)
 - Removed every `...` from event and action names.
 - Events and actions that show a parameter end their name with ` -`, for example `Reveal around Waypoint - 5`.
-- `%1` placeholders in names and descriptions are now real commas (`Destroyed, Units, All -`), and action 45 is named `Stop Ion Storm`.
+- `%1` placeholders in names and descriptions are shown as real commas (`Destroyed, Units, All -`), and action 45 is named `Stop Ion Storm`.
+- The analyzer now loads its event and action definitions from `fadata.ini` (map editor format, `[EventsRA2]` and `[ActionsRA2]`, commas written as `%1`) instead of `fadata.json`. `fadata.json` and the `ini_parse.js` converter are no longer used.
+- `fadata.ini` definitions are now maintained here rather than relying on obtaining one from a Final Alert 2 map editor.
 
 ### Info box
 - Waypoints are always shown as `@N`, whether the event or action stores the waypoint as a number (`Reveal around Waypoint - @7`, `Comes near Waypoint - @12`) or in its last value (`Jump Camera at Waypoint - @25`). They are colored light blue (darker blue in light mode), @ included.
