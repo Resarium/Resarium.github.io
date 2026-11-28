@@ -2491,7 +2491,7 @@ function displayInfo(raw){
             d.className = 'listItem';
             d.title = `${t}: ${def.description}`;
             var evLabel = document.createElement('span');
-            setLabelWithSetClear(evLabel, `Event ${i}: ${def.name}`, [36, 37].includes(Number(t)));
+            setLabelWithSetClear(evLabel, `${i}: ${def.name}`, [36, 37].includes(Number(t)));
             d.appendChild(evLabel);
             // Which values to show: both when the type uses P1, otherwise only the meaningful one
             var shown;
@@ -2557,7 +2557,7 @@ function displayInfo(raw){
             d.title = `${tRaw}: ${aDef.description}`;
 
             var labelSpan = document.createElement('span');
-            setLabelWithSetClear(labelSpan, `Action ${i}: ${aDef.name}`, tNum === 56 || tNum === 57);
+            setLabelWithSetClear(labelSpan, `${i}: ${aDef.name}`, [25, 26, 56, 57].includes(tNum));
             d.appendChild(labelSpan);
             var acRefs = actionVarRefs(tNum, raw.actions[i].p);
 
@@ -2631,14 +2631,15 @@ function displayInfo(raw){
     }
 }
 
-// Event/action label; for the local set/clear types the word "set" is green and "clear" red
+// Event/action label; for the local set/clear and timer extend/shorten types the word
+// "set"/"extend" is green and "clear"/"shorten" red
 function setLabelWithSetClear(el, text, colorWord){
-    const m = colorWord ? /\b(set|clear)\b/i.exec(text) : null;
+    const m = colorWord ? /\b(set|clear|extend|shorten)\b/i.exec(text) : null;
     if (!m) { el.textContent = text; return; }
     el.textContent = '';
     el.appendChild(document.createTextNode(text.slice(0, m.index)));
     const w = document.createElement('span');
-    w.className = /^set$/i.test(m[1]) ? 'word-set' : 'word-clear';
+    w.className = /^(set|extend)$/i.test(m[1]) ? 'word-set' : 'word-clear';
     w.textContent = m[1];
     el.appendChild(w);
     el.appendChild(document.createTextNode(text.slice(m.index + m[1].length)));

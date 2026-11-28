@@ -72,6 +72,15 @@
 - 142, 143 and 144 Retint Red, Green and Blue color the amount on a gradient from the normal text color at 0 to full red, green or blue at 100 (values above 100 count as 100), using shades that stay readable in dark and light mode.
 - 108 Create Goodie Crate names the crate type from the [PowerUps] list, for example `0 (Money) @169`.
 - Events Local is set / Local is clear and actions Local Set / Local Clear color the word "set" green and "clear" red.
+- Actions Timer Extend / Timer Shorten color the word "extend" green and "shorten" red.
+
+### fadata.json
+- Removed every `...` from event and action names.
+- Events and actions that show a parameter end their name with ` -`, for example `Reveal around Waypoint - 5`.
+- `%1` placeholders in names and descriptions are now real commas (`Destroyed, Units, All -`), and action 45 is named `Stop Ion Storm`.
+
+### Info box
+- Event and action lines start with just their number (`0: Production begins - 3`), since the Events and Actions sections already name them.
 
 ### Documentation
 - README has new sections on house colors and script actions.

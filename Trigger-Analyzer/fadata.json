@@ -6,7 +6,7 @@
       "p": [0, 0, 0]
     },
     "1": {
-      "name": "Entered by...",
+      "name": "Entered by -",
       "description": "Triggers when an infantry or vehicle enters the attached object. Typically this trigger is attached to a building or a cell.",
       "p": [0, 2, 0]
     },
@@ -16,7 +16,7 @@
       "p": [0, 0, 0]
     },
     "3": {
-      "name": "Thieved by...",
+      "name": "Thieved by -",
       "description": "Triggers when a thief steals money from the specified House.",
       "p": [0, 2, 0]
     },
@@ -26,7 +26,7 @@
       "p": [0, 0, 0]
     },
     "5": {
-      "name": "House discovered...",
+      "name": "House discovered -",
       "description": "Triggers when the specified House has any of its units or buildings discovered by the Player.",
       "p": [0, 2, 0]
     },
@@ -42,31 +42,31 @@
     },
     "8": {
       "name": "Any Event",
-      "description": "When used alone%1 it will force the trigger to spring immediately.",
+      "description": "When used alone, it will force the trigger to spring immediately.",
       "p": [0, 0, 0]
     },
     "9": {
-      "name": "Destroyed%1 Units%1 All...",
+      "name": "Destroyed, Units, All -",
       "description": "Triggers when all units of the specified House have been destroyed. Typically used for end of game conditions.",
       "p": [0, 2, 0]
     },
     "10": {
-      "name": "Destroyed%1 Buildings%1 All...",
+      "name": "Destroyed, Buildings, All -",
       "description": "Triggers when all buildings of the specified House have been destroyed. Typically used for end of game conditions.",
       "p": [0, 2, 0]
     },
     "11": {
-      "name": "Destroyed%1 All...",
+      "name": "Destroyed, All -",
       "description": "Triggers when all objects owned by the specified House have been destroyed. This is the normal (destroy everyone) trigger condition for end of game.",
       "p": [0, 2, 0]
     },
     "12": {
-      "name": "Credits exceed...",
+      "name": "Credits exceed -",
       "description": "Triggers when the credit total of the trigger's owning House exceeds this specified amount.",
       "p": [0, 6, 0]
     },
     "13": {
-      "name": "Elapsed Time...",
+      "name": "Elapsed Time -",
       "description": "Triggers when the elapsed time has expired. This time is initialized when the trigger is created. Timer is reset whenever trigger is sprung when trigger is 'persistant'.",
       "p": [0, 6, 0]
     },
@@ -76,13 +76,13 @@
       "p": [0, 0, 0]
     },
     "15": {
-      "name": "Destroyed%1 Buildings%1 #...",
-      "description": "Triggers when the number of buildings%1 owned by the trigger's owning House%1 have been destroyed.",
+      "name": "Destroyed, Buildings, # -",
+      "description": "Triggers when the number of buildings, owned by the trigger's owning House, have been destroyed.",
       "p": [0, 6, 0]
     },
     "16": {
-      "name": "Destroyed%1 Units%1 #...",
-      "description": "Triggers when the number of units%1 owned by the trigger's owning House%1 have been destroyed.",
+      "name": "Destroyed, Units, # -",
+      "description": "Triggers when the number of units, owned by the trigger's owning House, have been destroyed.",
       "p": [0, 6, 0]
     },
     "17": {
@@ -96,62 +96,62 @@
       "p": [0, 0, 0]
     },
     "19": {
-      "name": "Build Building Type...",
-      "description": "When the trigger's owning House builds the building type specified%1 then this event will spring.",
+      "name": "Build Building Type -",
+      "description": "When the trigger's owning House builds the building type specified, then this event will spring.",
       "p": [0, 8, 0]
     },
     "20": {
-      "name": "Build Unit Type...",
-      "description": "When the trigger's owning House builds the unit type specified%1 then this event will spring.",
+      "name": "Build Unit Type -",
+      "description": "When the trigger's owning House builds the unit type specified, then this event will spring.",
       "p": [0, 11, 0]
     },
     "21": {
-      "name": "Build Infantry Type...",
-      "description": "When the trigger's owning House builds the infantry type specified%1 then this event will spring.",
+      "name": "Build Infantry Type -",
+      "description": "When the trigger's owning House builds the infantry type specified, then this event will spring.",
       "p": [0, 10, 0]
     },
     "22": {
-      "name": "Build Aircraft Type...",
-      "description": "When the trigger's owning House builds the aircraft type specified%1 then this event will spring.",
+      "name": "Build Aircraft Type -",
+      "description": "When the trigger's owning House builds the aircraft type specified, then this event will spring.",
       "p": [0, 9, 0]
     },
     "23": {
-      "name": "Team leaves map...",
-      "description": "Triggers when the specified team leaves the map. If the team is destroyed%1 it won't trigger. If all but one member is destroyed and that last member leaves the map%1 it will spring.",
+      "name": "Team leaves map -",
+      "description": "Triggers when the specified team leaves the map. If the team is destroyed, it won't trigger. If all but one member is destroyed and that last member leaves the map, it will spring.",
       "p": [-1, 7, 0]
     },
     "24": {
-      "name": "Zone Entry by...",
+      "name": "Zone Entry by -",
       "description": "Triggers when a unit of the specified House enters the same zone that this trigger is located in. This trigger must be located in a cell and only a cell.",
       "p": [0, 2, 0]
     },
     "25": {
-      "name": "Crosses Horizontal Line...",
+      "name": "Crosses Horizontal Line -",
       "description": "Triggers when a unit of the specified House crosses the horizontal line as indicated by the location of this trigger. This trigger must be placed in a cell.",
       "p": [0, 2, 0]
     },
     "26": {
-      "name": "Crosses Vertical Line...",
+      "name": "Crosses Vertical Line -",
       "description": "Triggers when a unit of the specified House crosses the vertical line as indicated by the location of this trigger. This trigger must be placed in a cell.",
       "p": [0, 2, 0]
     },
     "27": {
-      "name": "Global is set...",
-      "description": "Triggers when the specifed global%1 as defined in Globals.ini%1 is turned on.",
+      "name": "Global is set -",
+      "description": "Triggers when the specifed global, as defined in Globals.ini, is turned on.",
       "p": [0, 35, 0]
     },
     "28": {
-      "name": "Global is clear...",
-      "description": "Triggers when the specified global%1 as defined in Globals.ini%1 is turned off.",
+      "name": "Global is clear -",
+      "description": "Triggers when the specified global, as defined in Globals.ini, is turned off.",
       "p": [0, 35, 0]
     },
     "29": {
       "name": "Destroyed by anything (doesn't infiltrate)",
-      "description": "Triggers when attached object is destroyed%1 but not if it removed because it infiltrates a building/unit.",
+      "description": "Triggers when attached object is destroyed, but not if it removed because it infiltrates a building/unit.",
       "p": [0, 0, 0]
     },
     "30": {
-      "name": "Low Power for House...",
+      "name": "Low Power for House -",
       "description": "Triggers when the specified House's power falls below 100% level.",
       "p": [0, 2, 0]
     },
@@ -161,8 +161,8 @@
       "p": [0, 0, 0]
     },
     "32": {
-      "name": "Building exists...",
-      "description": "Triggers when the specified building%1 owned by the trigger's owning House%1 exists on the map. This works for buildings that are preexisting or constructed by deploying.",
+      "name": "Building exists -",
+      "description": "Triggers when the specified building, owned by the trigger's owning House, exists on the map. This works for buildings that are preexisting or constructed by deploying.",
       "p": [0, 8, 0]
     },
     "33": {
@@ -171,7 +171,7 @@
       "p": [0, 0, 0]
     },
     "34": {
-      "name": "Comes near Waypoint...",
+      "name": "Comes near Waypoint -",
       "description": "Triggers when the object comes near the specified Waypoint.",
       "p": [0, 30, 0]
     },
@@ -181,12 +181,12 @@
       "p": [0, 0, 0]
     },
     "36": {
-      "name": "Local is set...",
+      "name": "Local is set -",
       "description": "Triggers when the specifed local is turned on.",
       "p": [0, 3, 0]
     },
     "37": {
-      "name": "Local is clear...",
+      "name": "Local is clear -",
       "description": "Triggers when the specified local is turned off.",
       "p": [0, 3, 0]
     },
@@ -221,22 +221,22 @@
       "p": [0, 0, 0]
     },
     "44": {
-      "name": "Attacked by House...",
+      "name": "Attacked by House -",
       "description": "Triggers when attached object is attacked by some unit of the specified House.",
       "p": [0, 2, 0]
     },
     "45": {
-      "name": "Ambient light <=...",
+      "name": "Ambient light <= -",
       "description": "Triggers when the ambient light drops below a certain level. Use numbers between 0 and 100.",
       "p": [0, 6, 0]
     },
     "46": {
-      "name": "Ambient light >=...",
+      "name": "Ambient light >= -",
       "description": "Triggers when the ambient light rises above a certain level. Use numbers between 0 and 100.",
       "p": [0, 6, 0]
     },
     "47": {
-      "name": "Elapsed Scenario Time...",
+      "name": "Elapsed Scenario Time -",
       "description": "When time has elapsed since start of scenario.",
       "p": [0, 6, 0]
     },
@@ -256,57 +256,57 @@
       "p": [0, 0, 0]
     },
     "51": {
-      "name": "Random delay...",
+      "name": "Random delay -",
       "description": "Delays a random time between 50 and 150 percent of time specified.",
       "p": [0, 6, 0]
     },
     "52": {
-      "name": "Credits below...",
+      "name": "Credits below -",
       "description": "Triggers when the trigger's owning House's credit total is below this specified amount.",
       "p": [0, 6, 0]
     },
     "53": {
-      "name": "Spy entering as House...",
+      "name": "Spy entering as House -",
       "description": "Triggers if a spy disguised as House specified enters the attached object.",
       "p": [0, 2, 0]
     },
     "54": {
-      "name": "Spy entering as Infantry...",
+      "name": "Spy entering as Infantry -",
       "description": "Triggers if a spy disguised as this type of infantry enters the attached object.",
       "p": [0, 10, 0]
     },
     "55": {
-      "name": "Destroyed all Naval Units of House...",
+      "name": "Destroyed all Naval Units of House -",
       "description": "Triggers when all naval units of the specified House have been destroyed. Typically used for end of game conditions.",
       "p": [0, 2, 0]
     },
     "56": {
-      "name": "Destroyed all Land Units of House...",
+      "name": "Destroyed all Land Units of House -",
       "description": "Triggers when all land units of the specified House have been destroyed. Typically used for end of game conditions.",
       "p": [0, 2, 0]
     },
     "57": {
-      "name": "Building does not exist...",
-      "description": "Triggers when the specified building%1 owned by the House of this trigger%1  does not exist on the map.",
+      "name": "Building does not exist -",
+      "description": "Triggers when the specified building, owned by the House of this trigger,  does not exist on the map.",
       "p": [0, 8, 0]
     },
     "58": {
-      "name": "Full Power for House...",
+      "name": "Full Power for House -",
       "description": "Triggers if the specified House's power is at 100% level.",
       "p": [0, 2, 0]
     },
     "59": {
-      "name": "Entered or overflown by...",
-      "description": "Triggers when the specified House's unit%1 infantry%1 or aircraft move over this cell.",
+      "name": "Entered or overflown by -",
+      "description": "Triggers when the specified House's unit, infantry, or aircraft move over this cell.",
       "p": [0, 2, 0]
     },
     "60": {
-      "name": "TechType exists%1 #...",
-      "description": "True if there are at least this many of this type%1 belonging to anyone.",
+      "name": "TechType exists, # -",
+      "description": "True if there are at least this many of this type, belonging to anyone.",
       "p": [48, 46, 0]
     },
     "61": {
-      "name": "TechType does not exist...",
+      "name": "TechType does not exist -",
       "description": "True if there are none of these on the map at all. Number doesn't mean anything.",
       "p": [48, 46, 0]
     },
@@ -316,7 +316,7 @@
       "p": [0, 0, 0]
     },
     "63": {
-      "name": "Under EMP by House...",
+      "name": "Under EMP by House -",
       "description": "Triggers when the attached object is disabled by EMP by the specified House.",
       "p": [0, 2, 0]
     },
@@ -326,7 +326,7 @@
       "p": [0, 0, 0]
     },
     "65": {
-      "name": "EMP removed by House...",
+      "name": "EMP removed by House -",
       "description": "Triggers when the attached object's EMP is removed by a negative duration EMP effect by the specified House.",
       "p": [0, 2, 0]
     },
@@ -341,7 +341,7 @@
       "p": [0, 0, 0]
     },
     "68": {
-      "name": "Driver killed by House...",
+      "name": "Driver killed by House -",
       "description": "Triggers when the driver of the attached object has been killed by the specified House.",
       "p": [0, 2, 0]
     },
@@ -351,7 +351,7 @@
       "p": [0, 0, 0]
     },
     "70": {
-      "name": "Vehicle taken by House...",
+      "name": "Vehicle taken by House -",
       "description": "Triggers when a driver or vehicle thief of the specified House enters the attached object.",
       "p": [0, 2, 0]
     },
@@ -361,7 +361,7 @@
       "p": [0, 0, 0]
     },
     "72": {
-      "name": "Abducted by House...",
+      "name": "Abducted by House -",
       "description": "Triggers when the attached object is abducted by the specified House.",
       "p": [0, 2, 0]
     },
@@ -371,27 +371,27 @@
       "p": [0, 0, 0]
     },
     "74": {
-      "name": "Abducts something of House...",
+      "name": "Abducts something of House -",
       "description": "Triggers when the attached object abducts something of the specified House.",
       "p": [0, 2, 0]
     },
     "75": {
-      "name": "Superweapon activated...",
+      "name": "Superweapon activated -",
       "description": "Triggers when the trigger's owning House fires the specified Superweapon.",
       "p": [0, 20, 0]
     },
     "76": {
-      "name": "Superweapon deactivated...",
+      "name": "Superweapon deactivated -",
       "description": "Triggers when the trigger's owning House deactivates the specified Superweapon.",
       "p": [0, 20, 0]
     },
     "77": {
-      "name": "Superweapon activated near Waypoint...",
+      "name": "Superweapon activated near Waypoint -",
       "description": "Triggers when the specified Superweapon is used near the Waypoint.",
       "p": [49, 52, 0]
     },
     "78": {
-      "name": "TechType reverse engineered...",
+      "name": "TechType reverse engineered -",
       "description": "Triggers while the trigger's owning House has access to reverse engineered TechType. Number doesn't mean anything.",
       "p": [48, 46, 0]
     },
@@ -401,17 +401,17 @@
       "p": [0, 0, 0]
     },
     "80": {
-      "name": "Reverse engineers TechType...",
+      "name": "Reverse engineers TechType -",
       "description": "Triggers when the attached building successfully reverse engineers specific TechType. Number doesn't mean anything.",
       "p": [48, 46, 0]
     },
     "81": {
-      "name": "House owns TechType%1 #...",
+      "name": "House owns TechType, # -",
       "description": "Triggers while the trigger's owning House has at least this many of the specified TechType.",
       "p": [48, 46, 0]
     },
     "82": {
-      "name": "House owns TechType%1 less than #...",
+      "name": "House owns TechType, less than # -",
       "description": "Triggers while the trigger's owning House has no more than this many of the specified TechType.",
       "p": [48, 46, 0]
     },
@@ -421,207 +421,207 @@
       "p": [0, 0, 0]
     },
     "84": {
-      "name": "Attacked or destroyed by House...",
+      "name": "Attacked or destroyed by House -",
       "description": "Triggers when the attached object is attacked or destroyed by the specified House.",
       "p": [0, 2, 0]
     },
     "85": {
-      "name": "Destroyed by House...",
+      "name": "Destroyed by House -",
       "description": "Triggers when the attached object is destroyed by the specified House.",
       "p": [0, 2, 0]
     },
     "86": {
-      "name": "TechType exists%1 less than #...",
-      "description": "True if there are no more than this many of this type on the map%1 belonging to anyone.",
+      "name": "TechType exists, less than # -",
+      "description": "True if there are no more than this many of this type on the map, belonging to anyone.",
       "p": [48, 46, 0]
     },
     "87": {
-      "name": "Destroyed%1 KeepAlive%1 All...",
+      "name": "Destroyed, KeepAlive, All -",
       "description": "Triggers when the specified house has no more objects with KeepAlive=yes. ",
       "p": [0, 2, 0]
     },
     "88": {
-      "name": "Destroyed%1 KeepAlive Buildings%1 All...",
+      "name": "Destroyed, KeepAlive Buildings, All -",
       "description": "Triggers when the specified house has no more buildings with KeepAlive=yes.",
       "p": [0, 2, 0]
     },
     "500": {
-      "name": "Local variable > number (Phobos)",
+      "name": "Local variable > number (Phobos) -",
       "description": "Triggers when the local variable is greater than the given number.",
       "p": [3, 6, 0]
     },
     "501": {
-      "name": "Local variable < number (Phobos)",
+      "name": "Local variable < number (Phobos) -",
       "description": "Triggers when the local variable is less than the given number.",
       "p": [3, 6, 0]
     },
     "502": {
-      "name": "Local variable = number (Phobos)",
+      "name": "Local variable = number (Phobos) -",
       "description": "Triggers when the local variable equals the given number.",
       "p": [3, 6, 0]
     },
     "503": {
-      "name": "Local variable >= number (Phobos)",
+      "name": "Local variable >= number (Phobos) -",
       "description": "Triggers when the local variable is greater than or equal to the given number.",
       "p": [3, 6, 0]
     },
     "504": {
-      "name": "Local variable <= number (Phobos)",
+      "name": "Local variable <= number (Phobos) -",
       "description": "Triggers when the local variable is less than or equal to the given number.",
       "p": [3, 6, 0]
     },
     "505": {
-      "name": "Local variable & number (Phobos)",
+      "name": "Local variable & number (Phobos) -",
       "description": "Triggers when the bitwise AND of the local variable and the given number is non-zero.",
       "p": [3, 6, 0]
     },
     "506": {
-      "name": "Global variable > number (Phobos)",
+      "name": "Global variable > number (Phobos) -",
       "description": "Triggers when the global variable is greater than the given number.",
       "p": [35, 6, 0]
     },
     "507": {
-      "name": "Global variable < number (Phobos)",
+      "name": "Global variable < number (Phobos) -",
       "description": "Triggers when the global variable is less than the given number.",
       "p": [35, 6, 0]
     },
     "508": {
-      "name": "Global variable = number (Phobos)",
+      "name": "Global variable = number (Phobos) -",
       "description": "Triggers when the global variable equals the given number.",
       "p": [35, 6, 0]
     },
     "509": {
-      "name": "Global variable >= number (Phobos)",
+      "name": "Global variable >= number (Phobos) -",
       "description": "Triggers when the global variable is greater than or equal to the given number.",
       "p": [35, 6, 0]
     },
     "510": {
-      "name": "Global variable <= number (Phobos)",
+      "name": "Global variable <= number (Phobos) -",
       "description": "Triggers when the global variable is less than or equal to the given number.",
       "p": [35, 6, 0]
     },
     "511": {
-      "name": "Global variable & number (Phobos)",
+      "name": "Global variable & number (Phobos) -",
       "description": "Triggers when the bitwise AND of the global variable and the given number is non-zero.",
       "p": [35, 6, 0]
     },
     "512": {
-      "name": "Local variable > local variable (Phobos)",
+      "name": "Local variable > local variable (Phobos) -",
       "description": "Triggers when the local variable is greater than the given local variable's value.",
       "p": [3, 3, 0]
     },
     "513": {
-      "name": "Local variable < local variable (Phobos)",
+      "name": "Local variable < local variable (Phobos) -",
       "description": "Triggers when the local variable is less than the given local variable's value.",
       "p": [3, 3, 0]
     },
     "514": {
-      "name": "Local variable = local variable (Phobos)",
+      "name": "Local variable = local variable (Phobos) -",
       "description": "Triggers when the local variable equals the given local variable's value.",
       "p": [3, 3, 0]
     },
     "515": {
-      "name": "Local variable >= local variable (Phobos)",
+      "name": "Local variable >= local variable (Phobos) -",
       "description": "Triggers when the local variable is greater than or equal to the given local variable's value.",
       "p": [3, 3, 0]
     },
     "516": {
-      "name": "Local variable <= local variable (Phobos)",
+      "name": "Local variable <= local variable (Phobos) -",
       "description": "Triggers when the local variable is less than or equal to the given local variable's value.",
       "p": [3, 3, 0]
     },
     "517": {
-      "name": "Local variable & local variable (Phobos)",
+      "name": "Local variable & local variable (Phobos) -",
       "description": "Triggers when the bitwise AND of the local variable and the given local variable's value is non-zero.",
       "p": [3, 3, 0]
     },
     "518": {
-      "name": "Global variable > local variable (Phobos)",
+      "name": "Global variable > local variable (Phobos) -",
       "description": "Triggers when the global variable is greater than the given local variable's value.",
       "p": [35, 3, 0]
     },
     "519": {
-      "name": "Global variable < local variable (Phobos)",
+      "name": "Global variable < local variable (Phobos) -",
       "description": "Triggers when the global variable is less than the given local variable's value.",
       "p": [35, 3, 0]
     },
     "520": {
-      "name": "Global variable = local variable (Phobos)",
+      "name": "Global variable = local variable (Phobos) -",
       "description": "Triggers when the global variable equals the given local variable's value.",
       "p": [35, 3, 0]
     },
     "521": {
-      "name": "Global variable >= local variable (Phobos)",
+      "name": "Global variable >= local variable (Phobos) -",
       "description": "Triggers when the global variable is greater than or equal to the given local variable's value.",
       "p": [35, 3, 0]
     },
     "522": {
-      "name": "Global variable <= local variable (Phobos)",
+      "name": "Global variable <= local variable (Phobos) -",
       "description": "Triggers when the global variable is less than or equal to the given local variable's value.",
       "p": [35, 3, 0]
     },
     "523": {
-      "name": "Global variable & local variable (Phobos)",
+      "name": "Global variable & local variable (Phobos) -",
       "description": "Triggers when the bitwise AND of the global variable and the given local variable's value is non-zero.",
       "p": [35, 3, 0]
     },
     "524": {
-      "name": "Local variable > global variable (Phobos)",
+      "name": "Local variable > global variable (Phobos) -",
       "description": "Triggers when the local variable is greater than the given global variable's value.",
       "p": [3, 35, 0]
     },
     "525": {
-      "name": "Local variable < global variable (Phobos)",
+      "name": "Local variable < global variable (Phobos) -",
       "description": "Triggers when the local variable is less than the given global variable's value.",
       "p": [3, 35, 0]
     },
     "526": {
-      "name": "Local variable = global variable (Phobos)",
+      "name": "Local variable = global variable (Phobos) -",
       "description": "Triggers when the local variable equals the given global variable's value.",
       "p": [3, 35, 0]
     },
     "527": {
-      "name": "Local variable >= global variable (Phobos)",
+      "name": "Local variable >= global variable (Phobos) -",
       "description": "Triggers when the local variable is greater than or equal to the given global variable's value.",
       "p": [3, 35, 0]
     },
     "528": {
-      "name": "Local variable <= global variable (Phobos)",
+      "name": "Local variable <= global variable (Phobos) -",
       "description": "Triggers when the local variable is less than or equal to the given global variable's value.",
       "p": [3, 35, 0]
     },
     "529": {
-      "name": "Local variable & global variable (Phobos)",
+      "name": "Local variable & global variable (Phobos) -",
       "description": "Triggers when the bitwise AND of the local variable and the given global variable's value is non-zero.",
       "p": [3, 35, 0]
     },
     "530": {
-      "name": "Global variable > global variable (Phobos)",
+      "name": "Global variable > global variable (Phobos) -",
       "description": "Triggers when the global variable is greater than the given global variable's value.",
       "p": [35, 35, 0]
     },
     "531": {
-      "name": "Global variable < global variable (Phobos)",
+      "name": "Global variable < global variable (Phobos) -",
       "description": "Triggers when the global variable is less than the given global variable's value.",
       "p": [35, 35, 0]
     },
     "532": {
-      "name": "Global variable = global variable (Phobos)",
+      "name": "Global variable = global variable (Phobos) -",
       "description": "Triggers when the global variable equals the given global variable's value.",
       "p": [35, 35, 0]
     },
     "533": {
-      "name": "Global variable >= global variable (Phobos)",
+      "name": "Global variable >= global variable (Phobos) -",
       "description": "Triggers when the global variable is greater than or equal to the given global variable's value.",
       "p": [35, 35, 0]
     },
     "534": {
-      "name": "Global variable <= global variable (Phobos)",
+      "name": "Global variable <= global variable (Phobos) -",
       "description": "Triggers when the global variable is less than or equal to the given global variable's value.",
       "p": [35, 35, 0]
     },
     "535": {
-      "name": "Global variable & global variable (Phobos)",
+      "name": "Global variable & global variable (Phobos) -",
       "description": "Triggers when the bitwise AND of the global variable and the given global variable's value is non-zero.",
       "p": [35, 35, 0]
     },
@@ -631,27 +631,27 @@
       "p": [0, 0, 0]
     },
     "601": {
-      "name": "House owns TechnoType (Phobos)",
+      "name": "House owns TechnoType (Phobos) -",
       "description": "Triggers when the specified house owns at least one of the specified TechnoType. Multiplayer houses 4475-4482 are supported. Unlike Ares event 81, the house is a parameter instead of the trigger owner.",
       "p": [2, 46, 0]
     },
     "602": {
-      "name": "House doesn't own TechnoType (Phobos)",
+      "name": "House doesn't own TechnoType (Phobos) -",
       "description": "Triggers when the specified house doesn't own a single instance of the specified TechnoType. Multiplayer houses 4475-4482 are supported. Unlike Ares event 82, the house is a parameter instead of the trigger owner.",
       "p": [2, 46, 0]
     },
     "604": {
-      "name": "TechnoType enters cell (Phobos)",
+      "name": "TechnoType enters cell (Phobos) -",
       "description": "Triggers when a techno of the specified TechnoType enters the attached cell. House: index of a house, -1 for any house, -2 for the trigger owner.",
       "p": [2, 46, 0]
     },
     "605": {
-      "name": "AITargetTypes techno enters cell (Phobos)",
+      "name": "AITargetTypes techno enters cell (Phobos) -",
       "description": "Triggers when a techno listed in the specified AITargetTypes entry enters the attached cell. House: index of a house, -1 for any house, -2 for the trigger owner.",
       "p": [2, 6, 0]
     },
     "606": {
-      "name": "AttachEffect attaches to techno (Phobos)",
+      "name": "AttachEffect attaches to techno (Phobos) -",
       "description": "Triggers when the specified AttachEffectType is granted, recreated or refreshed on the attached techno. Effects attached before the trigger was enabled are not detected.",
       "p": [0, 33, 0]
     }
@@ -663,72 +663,72 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "1": {
-      "name": "Winner is...",
-      "description": "The winner will be forced to be the House specified. The game will end immediately. Typically%1 the Player's House is specified.",
+      "name": "Winner is -",
+      "description": "The winner will be forced to be the House specified. The game will end immediately. Typically, the Player's House is specified.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "2": {
-      "name": "Loser is...",
-      "description": "The loser will be force to be the House specified. The game will end immediately. Typically%1 the Player's House is specified.",
+      "name": "Loser is -",
+      "description": "The loser will be force to be the House specified. The game will end immediately. Typically, the Player's House is specified.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "3": {
-      "name": "Production begins...",
+      "name": "Production begins -",
       "description": "The AI of the specified House will begin production of units and structures.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "4": {
-      "name": "Create Team...",
-      "description": "Creates a team of the trigger's owning house. The team member are NOT automatically created however%1 they are either built or recruited.",
+      "name": "Create Team -",
+      "description": "Creates a team of the trigger's owning house. The team member are NOT automatically created however, they are either built or recruited.",
       "p": [-1, 7, 0, 0, 0, 0, 0]
     },
     "5": {
-      "name": "Destroy Team...",
+      "name": "Destroy Team -",
       "description": "Destroys all instances of the team type specified. The units in those existing teams will remain and be available for recruiting into other teams.",
       "p": [-1, 7, 0, 0, 0, 0, 0]
     },
     "6": {
-      "name": "All to Hunt...",
-      "description": "Forces all units%1 of the specified House%1 into the 'Hunt' mode. They will seek out and destroy their enemies.",
+      "name": "All to Hunt -",
+      "description": "Forces all units, of the specified House, into the 'Hunt' mode. They will seek out and destroy their enemies.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "7": {
-      "name": "Reinforcement Team...",
+      "name": "Reinforcement Team -",
       "description": "Create a reinforcement of the specified team. The members of the team WILL be created magically by this action.",
       "p": [-1, 7, 0, 0, 0, 0, 0]
     },
     "8": {
-      "name": "Drop Zone Flare at Waypoint...",
+      "name": "Drop Zone Flare at Waypoint -",
       "description": "Display a drop zone flair at the Waypoint specified. The map will also be revealed around that location.",
       "p": [0, 30, 0, 0, 0, 0, 0]
     },
     "9": {
-      "name": "Fire Sale...",
+      "name": "Fire Sale -",
       "description": "Cause all buildings of the specified House to be sold. Typically this is used in the final assault by the AI.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "10": {
-      "name": "Play movie and pause...",
+      "name": "Play movie and pause -",
       "description": "Displays the specified movie on full screen. The game is paused while this occurs and resumes normally after it completes.",
       "p": [0, 12, 0, 0, 0, 0, 0]
     },
     "11": {
-      "name": "Text Trigger...",
+      "name": "Text Trigger -",
       "description": "Display the text identified by the string file's entry label.",
       "p": [-4, 13, 0, 0, 0, 0, 0]
     },
     "12": {
-      "name": "Destroy Trigger...",
+      "name": "Destroy Trigger -",
       "description": "Destroy all current instances of the trigger type specified. This does not prevent future instances of that trigger from being created.",
       "p": [-2, 14, 0, 0, 0, 0, 0]
     },
     "13": {
-      "name": "Autocreate begins...",
+      "name": "Autocreate begins -",
       "description": "Initiates autocreate for the House specified. This will cause the AI of the specified House to build autocreate teams as it sees fit.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "14": {
-      "name": "Change House...",
+      "name": "Change House -",
       "description": "Changes the House of the attached objects to the one specified.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
@@ -739,36 +739,36 @@
     },
     "16": {
       "name": "Reveal all map",
-      "description": "Reveals the entire map to the Player. Do NOT use in multiplayer%1 it results in desynchronization.",
+      "description": "Reveals the entire map to the Player. Do NOT use in multiplayer, it results in desynchronization.",
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "17": {
-      "name": "Reveal around Waypoint...",
+      "name": "Reveal around Waypoint -",
       "description": "Reveals a region of the map to the Player around the Waypoint specified.",
       "p": [0, 30, 0, 0, 0, 0, 0]
     },
     "18": {
-      "name": "Reveal zone of Waypoint...",
+      "name": "Reveal zone of Waypoint -",
       "description": "Reveals all cells that share the same zone as the waypoing specified. This yields some wierd results. Use with caution.",
       "p": [0, 30, 0, 0, 0, 0, 0]
     },
     "19": {
-      "name": "Play Sound Effect...",
+      "name": "Play Sound Effect -",
       "description": "Plays the sound effect specified.",
       "p": [-7, 16, 0, 0, 0, 0, 0]
     },
     "20": {
-      "name": "Play Music Theme...",
+      "name": "Play Music Theme -",
       "description": "Plays the music theme specified.",
       "p": [-8, 17, 0, 0, 0, 0, 0]
     },
     "21": {
-      "name": "Play Speech...",
+      "name": "Play Speech -",
       "description": "Plays the speech sound specified.",
       "p": [-6, 18, 0, 0, 0, 0, 0]
     },
     "22": {
-      "name": "Force Trigger...",
+      "name": "Force Trigger -",
       "description": "Force all triggers of this specified type to spring regardless of what it's event flags may indicate.",
       "p": [-2, 14, 0, 0, 0, 0, 0]
     },
@@ -783,33 +783,33 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "25": {
-      "name": "Timer Extend by...",
+      "name": "Timer Extend by -",
       "description": "Extend the Global Mission Timer by the time specified.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "26": {
-      "name": "Timer Shorten by...",
+      "name": "Timer Shorten by -",
       "description": "Short the Global Mission Timer by the time specified. It can never be reduced below 0 time.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "27": {
-      "name": "Timer Set...",
+      "name": "Timer Set -",
       "description": "Set the Global Mission Timer to the value specified.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "28": {
-      "name": "Global Set...",
+      "name": "Global Set -",
       "description": "Set the global flag. Global flags are named in the file Globals.ini. Global flags can be either 'on/set/true' or 'off/clear/false'.",
       "p": [0, 35, 0, 0, 0, 0, 0]
     },
     "29": {
-      "name": "Global Clear...",
+      "name": "Global Clear -",
       "description": "Clear the global flag. Global flags are named in the file Globals.ini. Global flags can either be 'on/set/true' or 'off/clear/false'.",
       "p": [0, 35, 0, 0, 0, 0, 0]
     },
     "30": {
-      "name": "Auto Base Building...",
-      "description": "Initialize the skirmish mode's AI build control to either 'on' or 'off' state. When 'on'%1 the AI takes over as if it were in skirmish mode as long as it has a Construction Yard.",
+      "name": "Auto Base Building -",
+      "description": "Initialize the skirmish mode's AI build control to either 'on' or 'off' state. When 'on', the AI takes over as if it were in skirmish mode as long as it has a Construction Yard.",
       "p": [0, 37, 0, 0, 0, 0, 0]
     },
     "31": {
@@ -819,71 +819,71 @@
     },
     "32": {
       "name": "Destroy attached object",
-      "description": "Destroy any buildings%1 bridges%1 or units that this trigger is attached to.",
+      "description": "Destroy any buildings, bridges, or units that this trigger is attached to.",
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "33": {
-      "name": "Add 1-time Superweapon...",
+      "name": "Add 1-time Superweapon -",
       "description": "Add the specified one-shot Superweapon to the trigger's owning House.",
       "p": [0, 36, 0, 0, 0, 0, 0]
     },
     "34": {
-      "name": "Add repeating Superweapon...",
+      "name": "Add repeating Superweapon -",
       "description": "Add the specified Superweapon permanently to the trigger's owning House.",
       "p": [0, 36, 0, 0, 0, 0, 0]
     },
     "35": {
-      "name": "Preferred target...",
+      "name": "Preferred target -",
       "description": "Specify what the trigger's owning House should use as its preferred target when using Superweapon attacks with the Offensive targeting setting.",
       "p": [0, 40, 0, 0, 0, 0, 0]
     },
     "36": {
-      "name": "All change House...",
+      "name": "All change House -",
       "description": "All objects of the trigger's owning House change ownership to the specified House.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "37": {
-      "name": "Make ally...",
+      "name": "Make ally -",
       "description": "Cause the trigger's owning House to ally with the specified House.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "38": {
-      "name": "Make enemy...",
+      "name": "Make enemy -",
       "description": "Cause the trigger's owning House to break the alliance with the specified House.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "39": {
-      "name": "Change Zoom Level...",
-      "description": "Changes the zoom out level of the Player's radar map. Use 1 for normal view%1 2 for zoomed out.",
+      "name": "Change Zoom Level -",
+      "description": "Changes the zoom out level of the Player's radar map. Use 1 for normal view, 2 for zoomed out.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "40": {
-      "name": "Resize Player View...",
-      "description": "Changes the Player's viewing rectangle into the map.  Enter as:   x%1y%1w%1h   where x%1y gives the upper left corner and w%1h give the width and height.",
+      "name": "Resize Player View -",
+      "description": "Changes the Player's viewing rectangle into the map.  Enter as:   x,y,w,h   where x,y gives the upper left corner and w,h give the width and height.",
       "p": [0, 0, 21, 22, 23, 24, 0]
     },
     "41": {
-      "name": "Play Anim at...",
+      "name": "Play Anim at -",
       "description": "Plays the specified anim in the specified cell.",
       "p": [0, 25, 0, 0, 0, 0, 1]
     },
     "42": {
-      "name": "Do Explosion with Weapon at...",
-      "description": "Creates an explosion in the specified cell%1 using the warhead from the weapon specified by its index.",
+      "name": "Do Explosion with Weapon at -",
+      "description": "Creates an explosion in the specified cell, using the warhead from the weapon specified by its index.",
       "p": [0, 41, 0, 0, 0, 0, 1]
     },
     "43": {
-      "name": "Meteor strike at...",
+      "name": "Meteor strike at -",
       "description": "Sends a single meteor at the specified cell.",
       "p": [0, 29, 0, 0, 0, 0, 1]
     },
     "44": {
-      "name": "Start Ion Storm...",
+      "name": "Start Ion Storm -",
       "description": "Starts an ion storm sequence to run for the specified number of game frames.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "45": {
-      "name": "Stop Ion Storm..",
+      "name": "Stop Ion Storm",
       "description": "End an Ion storm in progress.",
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
@@ -898,7 +898,7 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "48": {
-      "name": "Center Camera at Waypoint...",
+      "name": "Center Camera at Waypoint -",
       "description": "Moves the tactical view to the specified Waypoint.",
       "p": [0, 28, 0, 0, 0, 0, 1]
     },
@@ -918,42 +918,42 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "52": {
-      "name": "Change Light Behavior",
+      "name": "Change Light Behavior -",
       "description": "Changes the way a building spotlight behaves. Attach this trigger to a building that casts a spotlight.",
       "p": [0, 42, 0, 0, 0, 0, 0]
     },
     "53": {
-      "name": "Enable Trigger",
+      "name": "Enable Trigger -",
       "description": "Enables the target trigger.",
       "p": [-2, 14, 0, 0, 0, 0, 0]
     },
     "54": {
-      "name": "Disable Trigger",
+      "name": "Disable Trigger -",
       "description": "Disables the target trigger.",
       "p": [-2, 14, 0, 0, 0, 0, 0]
     },
     "55": {
-      "name": "Create Radar Event",
+      "name": "Create Radar Event -",
       "description": "Creates a radar event at the specified Waypoint.",
       "p": [0, 43, 0, 0, 0, 0, 1]
     },
     "56": {
-      "name": "Local Set...",
+      "name": "Local Set -",
       "description": "Set the local flag. Local flags can be either 'on/set/true' or 'off/clear/false'.",
       "p": [0, 3, 0, 0, 0, 0, 0]
     },
     "57": {
-      "name": "Local Clear...",
+      "name": "Local Clear -",
       "description": "Clear the local flag. Local flags can either be 'on/set/true' or 'off/clear/false'.",
       "p": [0, 3, 0, 0, 0, 0, 0]
     },
     "58": {
-      "name": "Meteor Shower at...",
+      "name": "Meteor Shower at -",
       "description": "Creates a meteor shower around the specified Waypoint.",
       "p": [0, 44, 0, 0, 0, 0, 1]
     },
     "59": {
-      "name": "Reduce Tiberium at...",
+      "name": "Reduce Tiberium at -",
       "description": "Reduces Tiberium around the specified Waypoint.",
       "p": [0, 30, 0, 0, 0, 0, 0]
     },
@@ -973,22 +973,22 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "63": {
-      "name": "Apply 100 damage at...",
+      "name": "Apply 100 damage at -",
       "description": "Applies 100 points of damage using the C4Warhead at the specified Waypoint.",
       "p": [0, 30, 0, 0, 0, 0, 0]
     },
     "64": {
-      "name": "Light flash small at...",
+      "name": "Light flash small at -",
       "description": "Shows a small light flash at location.",
       "p": [0, 30, 0, 0, 0, 0, 0]
     },
     "65": {
-      "name": "Light flash medium at...",
+      "name": "Light flash medium at -",
       "description": "Shows a medium light flash at location.",
       "p": [0, 30, 0, 0, 0, 0, 0]
     },
     "66": {
-      "name": "Light flash large at...",
+      "name": "Light flash large at -",
       "description": "Shows a large light flash at location.",
       "p": [0, 30, 0, 0, 0, 0, 0]
     },
@@ -1008,57 +1008,57 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "70": {
-      "name": "Destroy Tag...",
+      "name": "Destroy Tag -",
       "description": "Destroys the tag and all attached triggers.",
       "p": [-3, 38, 0, 0, 0, 0, 0]
     },
     "71": {
-      "name": "Set ambient step...",
+      "name": "Set ambient step -",
       "description": "Sets ambient light fade step value.",
       "p": [0, 45, 0, 0, 0, 0, 0]
     },
     "72": {
-      "name": "Set ambient rate...",
+      "name": "Set ambient rate -",
       "description": "Sets ambient light fade rate.",
       "p": [0, 45, 0, 0, 0, 0, 0]
     },
     "73": {
-      "name": "Set ambient light...",
+      "name": "Set ambient light -",
       "description": "Fades ambient light to new lighting level.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "74": {
-      "name": "AI triggers begin...",
+      "name": "AI triggers begin -",
       "description": "Starts AI triggers for the specified House.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "75": {
-      "name": "AI triggers stop...",
+      "name": "AI triggers stop -",
       "description": "Stops AI triggers for the specified House.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "76": {
-      "name": "Ratio of AI trigger teams...",
-      "description": "AI percentage of teams created for AI triggers (100 = all for AI trigger teams%1 0 = all for regular teams).",
+      "name": "Ratio of AI trigger teams -",
+      "description": "AI percentage of teams created for AI triggers (100 = all for AI trigger teams, 0 = all for regular teams).",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "77": {
-      "name": "Ratio of team aircraft...",
-      "description": "AI percentage of aircraft created for teams (100 = all for teams%1 0 = all random).",
+      "name": "Ratio of team aircraft -",
+      "description": "AI percentage of aircraft created for teams (100 = all for teams, 0 = all random).",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "78": {
-      "name": "Ratio of team infantry...",
-      "description": "AI percentage of infantry created for teams (100 = all for teams%1 0 = all random).",
+      "name": "Ratio of team infantry -",
+      "description": "AI percentage of infantry created for teams (100 = all for teams, 0 = all random).",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "79": {
-      "name": "Ratio of team units...",
-      "description": "AI percentage of units created for teams (100 = all for teams%1 0 = all random).",
+      "name": "Ratio of team units -",
+      "description": "AI percentage of units created for teams (100 = all for teams, 0 = all random).",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "80": {
-      "name": "Reinforcement Team at Waypoint...",
+      "name": "Reinforcement Team at Waypoint -",
       "description": "Create reinforcement team at special Waypoint location.",
       "p": [-1, 7, 0, 0, 0, 0, 1]
     },
@@ -1078,43 +1078,43 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "84": {
-      "name": "Wake up group...",
+      "name": "Wake up group -",
       "description": "Breaks all units of the specified group out of sleep mode.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "85": {
-      "name": "Vein growth...",
+      "name": "Vein growth -",
       "description": "Controls if veins grow or not.",
       "p": [0, 37, 0, 0, 0, 0, 0]
     },
     "86": {
-      "name": "Tiberium growth...",
+      "name": "Tiberium growth -",
       "description": "Controls if Tiberium grows or not.",
       "p": [0, 37, 0, 0, 0, 0, 0]
     },
     "87": {
-      "name": "Ice growth...",
+      "name": "Ice growth -",
       "description": "Controls if ice grows or not.",
       "p": [0, 37, 0, 0, 0, 0, 0]
     },
     "88": {
-      "name": "Particle Anim at...",
+      "name": "Particle Anim at -",
       "description": "Shows particle animation at the specified location.",
       "p": [0, 26, 0, 0, 0, 0, 1]
     },
     "89": {
-      "name": "Remove Particle Anim at...",
+      "name": "Remove Particle Anim at -",
       "description": "Deletes particle anims at the specified location.",
       "p": [0, 30, 0, 0, 0, 0, 0]
     },
     "90": {
-      "name": "Lightning strike at...",
+      "name": "Lightning strike at -",
       "description": "Sends a single Ion Storm lightning strike at the specified location.",
       "p": [0, 0, 0, 0, 0, 0, 1]
     },
     "91": {
       "name": "Turn Berserk",
-      "description": "Attached object%1 who must be Cyborg=yes%1 goes berserk.",
+      "description": "Attached object, who must be Cyborg=yes, goes berserk.",
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "92": {
@@ -1128,17 +1128,17 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "94": {
-      "name": "Ion Cannon strike...",
+      "name": "Ion Cannon strike -",
       "description": "Fires an Ion Cannon at the specified Waypoint.",
       "p": [0, 30, 0, 0, 0, 0, 0]
     },
     "95": {
-      "name": "Tactical Nuke strike...",
+      "name": "Tactical Nuke strike -",
       "description": "Fires a Tactical Nuke at the specified Waypoint.",
       "p": [0, 0, 0, 0, 0, 0, 1]
     },
     "96": {
-      "name": "Chem Missile strike...",
+      "name": "Chem Missile strike -",
       "description": "Fires a Chemical Missile at the specified Waypoint.",
       "p": [0, 30, 0, 0, 0, 0, 0]
     },
@@ -1148,67 +1148,67 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "98": {
-      "name": "Play Sound Effect anywhere...",
+      "name": "Play Sound Effect anywhere -",
       "description": "Plays sound effect at random Waypoint.",
       "p": [-7, 16, 0, 0, 0, 0, 0]
     },
     "99": {
-      "name": "Play Sound Effect at...",
+      "name": "Play Sound Effect at -",
       "description": "Plays sound effect specified at Waypoint specified.",
       "p": [-7, 16, 0, 0, 0, 0, 1]
     },
     "100": {
-      "name": "Play Sidebar Movie...",
+      "name": "Play Sidebar Movie -",
       "description": "Displays the specified movie in the sidebar. Player still has control of interface and units.",
       "p": [0, 12, 0, 0, 0, 0, 0]
     },
     "101": {
-      "name": "Reshroud Map at...",
+      "name": "Reshroud Map at -",
       "description": "Does an anti-map ping at Waypoint specified.",
       "p": [0, 30, 0, 0, 0, 0, 0]
     },
     "102": {
-      "name": "Lightning Storm at...",
+      "name": "Lightning Storm at -",
       "description": "Lightning storm owned by owner of trigger at Waypoint.",
       "p": [0, 0, 0, 0, 0, 0, 1]
     },
     "103": {
-      "name": "Timer Text...",
+      "name": "Timer Text -",
       "description": "Display the text identified by the string file's entry label with the timer.",
       "p": [-4, 13, 0, 0, 0, 0, 0]
     },
     "104": {
-      "name": "Flash Team...",
+      "name": "Flash Team -",
       "description": "Flashes the specified team for the specified number of frames.",
       "p": [-5, 7, 0, 0, 0, 0, 0]
     },
     "105": {
-      "name": "Talk Bubble...",
+      "name": "Talk Bubble -",
       "description": "Displays talk bubble over unit.",
       "p": [-1, 7, 0, 0, 0, 0, 0]
     },
     "106": {
-      "name": "Set Tech Level for TechType... ",
+      "name": "Set Tech Level for TechType -",
       "description": "Sets the specified TechType's requirements to the specified tech level.",
       "p": [-9, 39, 0, 0, 0, 0, 1]
     },
     "107": {
-      "name": "Reinforcement by Chronosphere... ",
+      "name": "Reinforcement by Chronosphere -",
       "description": "Teleport reinforcement team to special Waypoint location.",
       "p": [-1, 7, 0, 0, 0, 0, 1]
     },
     "108": {
-      "name": "Create Goodie Crate at...",
+      "name": "Create Goodie Crate at -",
       "description": "Create a Goodie Crate with specific contents at a Waypoint.",
       "p": [0, 31, 0, 0, 0, 0, 1]
     },
     "109": {
-      "name": "Iron Curtain at...",
+      "name": "Iron Curtain at -",
       "description": "Iron Curtain Super effect at Waypoint.",
       "p": [0, 0, 0, 0, 0, 0, 1]
     },
     "110": {
-      "name": "Pause Game for # seconds...",
+      "name": "Pause Game for # seconds -",
       "description": "This will pause the game for the specified seconds.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
@@ -1218,32 +1218,32 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "112": {
-      "name": "Jump Camera at Waypoint...",
+      "name": "Jump Camera at Waypoint -",
       "description": "Moves the tactical view to a specified Waypoint instantly.",
       "p": [0, 30, 0, 0, 0, 0, 1]
     },
     "113": {
-      "name": "Make Side Cheer...",
+      "name": "Make Side Cheer -",
       "description": "Will make all infantry who aren't busy do their cheer animation.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "114": {
-      "name": "Set Tab to (0-3)...",
-      "description": "Forces the sidebar to switch to the desired tab%1 0 for Buildings%1 1 for Armory%1 2 for Infantry and 3 for Units.",
+      "name": "Set Tab to (0-3) -",
+      "description": "Forces the sidebar to switch to the desired tab, 0 for Buildings, 1 for Armory, 2 for Infantry and 3 for Units.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "115": {
-      "name": "Flash Cameo...",
-      "description": "Flashes the Cameo for this TechType for this long in frames%1 15 frames equals 1 ingame second.",
+      "name": "Flash Cameo -",
+      "description": "Flashes the Cameo for this TechType for this long in frames, 15 frames equals 1 ingame second.",
       "p": [-9, 39, 0, 0, 0, 0, 1]
     },
     "116": {
-      "name": "Stop Sounds at...",
+      "name": "Stop Sounds at -",
       "description": "Stops all sounds at Waypoint that were started using the 'Play Sound at' trigger.",
       "p": [0, 30, 0, 0, 0, 0, 1]
     },
     "117": {
-      "name": "Play Sidebar Movie and pause...",
+      "name": "Play Sidebar Movie and pause -",
       "description": "Displays the specified movie in the sidebar. Game pauses while the movie is playing. Player has no control during the movie.",
       "p": [0, 12, 0, 0, 0, 0, 0]
     },
@@ -1253,87 +1253,87 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "119": {
-      "name": "Destroy all of...",
+      "name": "Destroy all of -",
       "description": "Kills everything of the specified House.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "120": {
-      "name": "Destroy all Buildings of...",
+      "name": "Destroy all Buildings of -",
       "description": "Kills all buildings of the specified House.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "121": {
-      "name": "Destroy all Land Units of...",
+      "name": "Destroy all Land Units of -",
       "description": "Kills all land units of the specified House.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "122": {
-      "name": "Destroy all Naval Units of...",
+      "name": "Destroy all Naval Units of -",
       "description": "Kills all naval units of the specified House.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "123": {
-      "name": "Mind Control Base of...",
+      "name": "Mind Control Base of -",
       "description": "The trigger's owning House will mind control the specified House's base.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "124": {
-      "name": "Restore Mind-Controlled Base to...",
+      "name": "Restore Mind-Controlled Base to -",
       "description": "The trigger's owning House will give all buildings that belonged to the specified House back to it.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "125": {
-      "name": "Create Building at...",
+      "name": "Create Building at -",
       "description": "The trigger's owning House will gain this type of building at this Waypoint. Overlays will be cleared and units moved away.",
       "p": [-10, 47, 0, 0, 0, 0, 1]
     },
     "126": {
-      "name": "Restore Starting TechTypes of...",
+      "name": "Restore Starting TechTypes of -",
       "description": "All buildings and units the specified House had at the start of the game will be recreated. Will move units away and erase Overlays.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "127": {
-      "name": "Chrono Screen Effect for...",
-      "description": "Will tile the screen with the full screen chrono effect for this many frames%1 15 frames equals 1 ingame second.",
+      "name": "Chrono Screen Effect for -",
+      "description": "Will tile the screen with the full screen chrono effect for this many frames, 15 frames equals 1 ingame second.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "128": {
-      "name": "Teleport All to...",
+      "name": "Teleport All to -",
       "description": "All Units of the trigger's owning House will teleport to Waypoint.",
       "p": [0, 30, 0, 0, 0, 0, 1]
     },
     "129": {
-      "name": "Set Superweapon Charge...",
-      "description": "The trigger's owning House will have this Superweapon charged to this percent%1 if they have the Superweapon building. Takes an int (0-100).",
+      "name": "Set Superweapon Charge -",
+      "description": "The trigger's owning House will have this Superweapon charged to this percent, if they have the Superweapon building. Takes an int (0-100).",
       "p": [-11, 20, 0, 0, 0, 0, 1]
     },
     "130": {
-      "name": "Restore Starting Buildings of...",
+      "name": "Restore Starting Buildings of -",
       "description": "All buildings the specified House had at the start of the game will be healed or recreated. Will move units away and erase Overlays.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "131": {
-      "name": "Flash Buildings of Type...",
-      "description": "All buildings of this type owned by the trigger's owning House will flash for this many frames%1 15 frames equals 1 ingame second",
+      "name": "Flash Buildings of Type -",
+      "description": "All buildings of this type owned by the trigger's owning House will flash for this many frames, 15 frames equals 1 ingame second",
       "p": [-9, 47, 0, 0, 0, 0, 1]
     },
     "132": {
-      "name": "Superweapon Set Recharge Time...",
-      "description": "Changes the time in frames this Superweapon takes to charge the next time it is reset%1 set%1 or fired%1 15 frames equals 1 ingame second.",
+      "name": "Superweapon Set Recharge Time -",
+      "description": "Changes the time in frames this Superweapon takes to charge the next time it is reset, set, or fired, 15 frames equals 1 ingame second.",
       "p": [-11, 20, 0, 0, 0, 0, 1]
     },
     "133": {
-      "name": "Superweapon Reset Recharge Time...",
-      "description": "Changes the time in frames this Superweapon takes to charge back to normal%1 15 frames equals 1 ingame second.",
+      "name": "Superweapon Reset Recharge Time -",
+      "description": "Changes the time in frames this Superweapon takes to charge back to normal, 15 frames equals 1 ingame second.",
       "p": [-11, 20, 0, 0, 0, 0, 1]
     },
     "134": {
-      "name": "Superweapon Reset...",
+      "name": "Superweapon Reset -",
       "description": "Resets a Superweapon as if a spy had gotten in.",
       "p": [0, 36, 0, 0, 0, 0, 0]
     },
     "135": {
-      "name": "Preferred Target Cell Set...",
+      "name": "Preferred Target Cell Set -",
       "description": "The trigger's owning House will aim all future targetable Superweapons at this Waypoint.",
       "p": [0, 0, 0, 0, 0, 0, 1]
     },
@@ -1343,7 +1343,7 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "137": {
-      "name": "Center Base Cell Set...",
+      "name": "Center Base Cell Set -",
       "description": "The trigger's owning House will consider the center of its base to be this Waypoint.",
       "p": [0, 0, 0, 0, 0, 0, 1]
     },
@@ -1353,12 +1353,12 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "139": {
-      "name": "Blackout Radar...",
-      "description": "The trigger's owning House will have a radar blackout for this many frames%1 15 frames equals 1 ingame second.",
+      "name": "Blackout Radar -",
+      "description": "The trigger's owning House will have a radar blackout for this many frames, 15 frames equals 1 ingame second.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "140": {
-      "name": "Force Shield Target Cell Set...",
+      "name": "Force Shield Target Cell Set -",
       "description": "The trigger's owning House will aim all future Force Shields at this Waypoint.",
       "p": [0, 0, 0, 0, 0, 0, 1]
     },
@@ -1368,147 +1368,147 @@
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "142": {
-      "name": "Retint Red...",
+      "name": "Retint Red -",
       "description": "Retints the Red portion of the screen.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "143": {
-      "name": "Retint Green...",
+      "name": "Retint Green -",
       "description": "Retints the Green portion of the screen.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "144": {
-      "name": "Retint Blue...",
+      "name": "Retint Blue -",
       "description": "Retints the Blue portion of the screen.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
     "145": {
       "name": "Jump camera home",
-      "description": "Returns home%1 just like hitting the default 'H' key.",
+      "description": "Returns home, just like hitting the default 'H' key.",
       "p": [0, 0, 0, 0, 0, 0, 0]
     },
     "146": {
-      "name": "Add auxiliary power for a House...",
+      "name": "Add auxiliary power for a House -",
       "description": "Adds an amount of auxiliary power for specified House. Amount can be negative.",
       "p": [-11, 2, 0, 0, 0, 0, 1]
     },
     "147": {
-      "name": "Kill drivers of attached units",
-      "description": "Kills the drivers of all units that this trigger is attached to%1 resulting in the units changing House to the one specified.",
+      "name": "Kill drivers of attached units -",
+      "description": "Kills the drivers of all units that this trigger is attached to, resulting in the units changing House to the one specified.",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "148": {
-      "name": "Set EVA voice...",
-      "description": "Sets the Player's EVA voice. Use 0%1 1%1 2 and 3 for Allied%1 Soviet%1 Epsilon and Foehn respectively. Use -1 to disable EVA completely.",
+      "name": "Set EVA voice -",
+      "description": "Sets the Player's EVA voice. Use 0, 1, 2 and 3 for Allied, Soviet, Epsilon and Foehn respectively. Use -1 to disable EVA completely.",
       "p": [0, 50, 0, 0, 0, 0, 0]
     },
     "149": {
-      "name": "Set group...",
+      "name": "Set group -",
       "description": "Sets the group for the object that this trigger is attached to.",
       "p": [0, 51, 0, 0, 0, 0, 0]
     },
     "500": {
-      "name": "Save Game (Phobos)",
+      "name": "Save Game (Phobos) -",
       "description": "Saves the game immediately. The save description is the map name followed by the given CSF text. Multiplayer saves need a YRpp spawner with save support.",
       "p": [-4, 13, 0, 0, 0, 0, 0]
     },
     "501": {
-      "name": "Edit Variable (Phobos)",
+      "name": "Edit Variable (Phobos) -",
       "description": "Applies an operation with a number to a local or global variable (int32). Operations: 0 set, 1 add, 2 subtract, 3 multiply, 4 divide, 5 modulo, 6 left shift, 7 right shift, 8 NOT, 9 XOR, 10 OR, 11 AND.",
       "p": [0, 6, 6, 6, 6, 0, 0]
     },
     "502": {
-      "name": "Generate Random Number (Phobos)",
+      "name": "Generate Random Number (Phobos) -",
       "description": "Stores a random integer between Min and Max (inclusive) in a local or global variable.",
       "p": [0, 6, 6, 6, 6, 0, 0]
     },
     "503": {
-      "name": "Print Variable Value (Phobos)",
+      "name": "Print Variable Value (Phobos) -",
       "description": "Prints the value of a local or global variable to the message list.",
       "p": [0, 6, 6, 0, 0, 0, 0]
     },
     "504": {
-      "name": "Binary Operation (Phobos)",
+      "name": "Binary Operation (Phobos) -",
       "description": "Applies an operation to a variable using the value of another variable as the operand. Operations: 0 set, 1 add, 2 subtract, 3 multiply, 4 divide, 5 modulo, 6 left shift, 7 right shift, 8 NOT, 9 XOR, 10 OR, 11 AND.",
       "p": [0, 6, 6, 6, 6, 6, 0]
     },
     "505": {
-      "name": "Fire Super Weapon at Location (Phobos)",
+      "name": "Fire Super Weapon at Location (Phobos) -",
       "description": "Fires a super weapon from [SuperWeaponTypes] at X/Y coordinates. House: index, 4475-4482 for multiplayer, -1 random non-neutral, -2 first neutral, -3 random human. X/Y of -1 picks a random visible location. Use with caution.",
       "p": [0, 0, 20, 2, 21, 22, 0]
     },
     "506": {
-      "name": "Fire Super Weapon at Waypoint (Phobos)",
+      "name": "Fire Super Weapon at Waypoint (Phobos) -",
       "description": "Fires a super weapon from [SuperWeaponTypes] at the specified waypoint. House uses the same values as action 505. Use with caution.",
       "p": [0, 0, 20, 2, 30, 0, 0]
     },
     "510": {
-      "name": "Toggle MCV Redeployability (Phobos)",
+      "name": "Toggle MCV Redeployability (Phobos) -",
       "description": "Forces whether MCVs can redeploy.",
       "p": [0, 0, 6, 0, 0, 0, 0]
     },
     "511": {
-      "name": "Undeploy Building to Waypoint (Phobos)",
+      "name": "Undeploy Building to Waypoint (Phobos) -",
       "description": "Undeploys the specified BuildingType (or <All>) of the specified house into vehicles and moves them to the waypoint.",
       "p": [-10, 47, 2, 0, 0, 0, 1]
     },
     "512": {
-      "name": "Set Follower for Associated Unit (Phobos)",
+      "name": "Set Follower for Associated Unit (Phobos) -",
       "description": "Sets the follower unit index for the attached vehicle. Has no effect on non-vehicles.",
       "p": [0, 0, 6, 0, 0, 0, 0]
     },
     "513": {
-      "name": "Set Mission Timer Properties (Phobos)",
+      "name": "Set Mission Timer Properties (Phobos) -",
       "description": "Sets how the mission timer is displayed: 0 normal, 1 percentage, 2 digits, 3 local variable, 4 global variable. The second value is the base value or variable index, the third reverses the timer. Does not change when the timer expires.",
       "p": [0, 0, 6, 6, 6, 0, 0]
     },
     "600": {
-      "name": "Configure Drop Crate (Phobos)",
+      "name": "Configure Drop Crate (Phobos) -",
       "description": "Sets the DropCrate of the attached objects: -1 use default, 0 clear, 1 overwrite with the given powerup. Only works as an attached trigger.",
       "p": [0, 6, 31, 0, 0, 0, 0]
     },
     "606": {
-      "name": "Edit Hate Value (Phobos)",
+      "name": "Edit Hate Value (Phobos) -",
       "description": "Applies an operation to the trigger house's hate value toward the specified house (-1 for all houses). Operations: 0 set, 1 add, 2 subtract, 3 multiply, 4 divide, 5 modulo, 6 left shift, 7 right shift, 8 NOT, 9 XOR, 10 OR, 11 AND.",
       "p": [0, 2, 6, 6, 0, 0, 0]
     },
     "607": {
-      "name": "Clear Hate Value (Phobos)",
+      "name": "Clear Hate Value (Phobos) -",
       "description": "Clears the trigger house's hate value toward the specified house (-1 for all houses).",
       "p": [0, 2, 0, 0, 0, 0, 0]
     },
     "608": {
-      "name": "Set Force Enemy (Phobos)",
+      "name": "Set Force Enemy (Phobos) -",
       "description": "Forces the trigger house to target the specified house regardless of hate values. -1 removes the forced enemy, -2 means no enemies.",
       "p": [0, 0, 2, 0, 0, 0, 0]
     },
     "609": {
-      "name": "Set Radar Mode (Phobos)",
+      "name": "Set Radar Mode (Phobos) -",
       "description": "Sets the trigger house's radar: 0 normal, 1 FreeRadar, 2 force enabled, 3 force disabled.",
       "p": [0, 0, 6, 0, 0, 0, 0]
     },
     "610": {
-      "name": "Set House TeamDelays (Phobos)",
+      "name": "Set House TeamDelays (Phobos) -",
       "description": "Sets the trigger house's TeamDelays value. Values below 0 fall back to [General] TeamDelays or dynamic team delays. Takes effect after the next AI team is created.",
       "p": [0, 0, 6, 0, 0, 0, 0]
     },
     "611": {
-      "name": "Set Next Scenario (Phobos)",
+      "name": "Set Next Scenario (Phobos) -",
       "description": "Sets the map file to load after winning this mission. Campaign mode only, requires [Basic] SkipMapSelect=yes.",
       "p": [-4, 33, 0, 0, 0, 0, 0]
     },
     "800": {
-      "name": "Display Banner (Local Variable) (Phobos)",
+      "name": "Display Banner (Local Variable) (Phobos) -",
       "description": "Creates or replaces a banner from [BannerTypes] with the given ID at the given horizontal/vertical position. Text banners show the local variable's value.",
       "p": [-4, 33, 6, 6, 6, 6, 0]
     },
     "801": {
-      "name": "Display Banner (Global Variable) (Phobos)",
+      "name": "Display Banner (Global Variable) (Phobos) -",
       "description": "Creates or replaces a banner from [BannerTypes] with the given ID at the given horizontal/vertical position. Text banners show the global variable's value.",
       "p": [-4, 33, 6, 6, 6, 6, 0]
     },
     "802": {
-      "name": "Delete Banner (Phobos)",
+      "name": "Delete Banner (Phobos) -",
       "description": "Deletes the banner with the given ID.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     }
