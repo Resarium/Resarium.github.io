@@ -509,6 +509,12 @@ body.light-mode .power-neg, body.light-mode .word-clear { color: #c62828; }
 /* Retint Red/Green/Blue amounts (142-144): full color at 100, mixed with the text color below that */
 :root { --retint-red: #ff5252; --retint-green: #33e05a; --retint-blue: #6e8cff; }
 body.light-mode { --retint-red: #d01818; --retint-green: #137a2c; --retint-blue: #1f3fe0; }
+/* Waypoints (@N) in events and actions */
+.waypoint-ref { color: #64b5f6; font-weight: 600; }
+body.light-mode .waypoint-ref { color: #1565c0; }
+/* Leftover value on an event that takes no parameter */
+.param-stray { color: #ffc400; font-weight: 600; }
+body.light-mode .param-stray { color: #8a6500; }
 /* Radar event types in trigger actions (55) */
 .radar-magenta { color: #ff5cff; font-weight: 600; }
 .radar-gold    { color: #ffd100; font-weight: 600; }

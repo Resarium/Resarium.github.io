@@ -1,5 +1,46 @@
 # Changelog
 
+## 2026-11-28: Trigger details and warnings
+
+### Trigger actions
+- Actions whose last value is a number were shown as a waypoint. They now show the number:
+  - 131 Flash Buildings of Type and 115 Flash Cameo in frames (`CAOILR 80 frames`),
+  - 132 Superweapon Set Recharge Time in in-game seconds (frames divided by 15),
+  - 129 Set Superweapon Charge as a percentage (`50%`),
+  - 106 Set Tech Level as a plain number,
+  - 146 Add auxiliary power as a signed number, green when positive (`+50`), red when negative (`-30`) and uncolored at `0`.
+- 129, 132 and 133 label the superweapon index (`Superweapon #0`), and 133 shows only the superweapon.
+- 131 hides the building type when it is 0 (not set).
+- 112 Jump Camera at Waypoint, 116 Stop Sounds at and 128 Teleport All to no longer show their unused first value, only the waypoint (`Jump Camera at Waypoint - @25`).
+- 48 Center Camera at Waypoint names the camera speed (Very Slow, Slow, Normal, Fast, Very Fast) before the waypoint, for example `Center Camera at Waypoint - 2 (Normal) @338`.
+- 52 Change Light Behavior names the behavior: `0 (None)`, `1 (Use rules.ini setting)`, `2 (Circle)`, `3 (Follow enemy)`.
+- 55 Create Radar Event shows the event type number and its meaning in the event's radar color (magenta, gold or cyan), for example `3 (Base under attack)`.
+- 142, 143 and 144 Retint Red, Green and Blue color the amount on a gradient from the normal text color at 0 to full red, green or blue at 100 (values above 100 count as 100), using shades that stay readable in dark and light mode.
+- 108 Create Goodie Crate names the crate type from the [PowerUps] list, for example `0 (Money) @169`.
+- Events Local is set / Local is clear and actions Local Set / Local Clear color the word "set" green and "clear" red.
+- Actions Timer Extend / Timer Shorten color the word "extend" green and "shorten" red.
+- Actions Turn on building / Turn off building color the word "on" green and "off" red.
+
+### fadata.json
+- Removed every `...` from event and action names.
+- Events and actions that show a parameter end their name with ` -`, for example `Reveal around Waypoint - 5`.
+- `%1` placeholders in names and descriptions are now real commas (`Destroyed, Units, All -`), and action 45 is named `Stop Ion Storm`.
+
+### Info box
+- Waypoints are always shown as `@N`, whether the event or action stores the waypoint as a number (`Reveal around Waypoint - @7`, `Comes near Waypoint - @12`) or in its last value (`Jump Camera at Waypoint - @25`). They are colored light blue (darker blue in light mode), @ included.
+- Event 77 Superweapon activated near Waypoint shows the waypoint and the superweapon index, for example `@12 Superweapon #3`.
+- Events without a parameter (such as `0: -No Event-` or `Spied upon`) no longer show a stray `0`. If one has a non-zero value set anyway, it is shown in yellow with a note, for example `2: Spied upon 5 (should be 0)`.
+- Event and action lines start with just their number (`0: Production begins - 3`), since the Events and Actions sections already name them.
+
+### Issues panel warnings
+- New warning for triggers that contain event 0 (-No Event-) or action 0 (-No Action-), for example "Trigger 01000000 (Name) has a redundant action (type 0)." Clicking it jumps to the trigger.
+- New warning for events that take no parameter but have a non-zero value set, for example "Trigger 01000001 (Name) event 2 (Spied upon) takes no parameter but has 5 set."
+- New warning when action 48 Center Camera at Waypoint has a camera speed outside 0-4. The info box shows the value in yellow with "(should be 0-4)".
+- Same for action 52 Change Light Behavior, whose value must be 0-3.
+
+### Trigger list
+- Right-clicking the search box clears it, without opening the browser's right-click menu.
+
 ## 2026-11-27: UI rework
 
 ### Toolbar and status bar
@@ -20,7 +61,6 @@
   - three dots for Easy, Normal and Hard (green, yellow and red when the trigger is on for that difficulty),
   - a green empty square when the trigger is enabled by default, or a red ■ when it is disabled by default.
 - Clicking in the search box no longer draws a thin white line into the list below it.
-- Right-clicking the search box clears it, without opening the browser's right-click menu.
 
 ### Resizable panels
 - All resizing bars were fixed. Panels respect their minimum and maximum sizes, the bars work with mouse, touch and keyboard, and the graph keeps its zoom level when a panel is resized.
@@ -58,29 +98,6 @@
 
 ### TeamType veterancy
 - `VeteranLevel` shows the rank name and a rank color: `1 (Rookie)` gray, `2 (Veteran)` amber, `3 (Elite)` red. Each color has a darker version for light mode.
-
-### Trigger actions
-- Actions whose last value is a number were shown as a waypoint. They now show the number:
-  - 131 Flash Buildings of Type and 115 Flash Cameo in frames (`CAOILR 80 frames`),
-  - 132 Superweapon Set Recharge Time in in-game seconds (frames divided by 15),
-  - 129 Set Superweapon Charge as a percentage (`50%`),
-  - 106 Set Tech Level as a plain number,
-  - 146 Add auxiliary power as a signed number, green when positive (`+50`), red when negative (`-30`) and uncolored at `0`.
-- 129, 132 and 133 label the superweapon index (`Superweapon #0`), and 133 shows only the superweapon.
-- 131 hides the building type when it is 0 (not set).
-- 55 Create Radar Event shows the event type number in its radar color (magenta, gold or cyan) followed by its meaning, for example `3 (Base under attack)`.
-- 142, 143 and 144 Retint Red, Green and Blue color the amount on a gradient from the normal text color at 0 to full red, green or blue at 100 (values above 100 count as 100), using shades that stay readable in dark and light mode.
-- 108 Create Goodie Crate names the crate type from the [PowerUps] list, for example `0 (Money) @169`.
-- Events Local is set / Local is clear and actions Local Set / Local Clear color the word "set" green and "clear" red.
-- Actions Timer Extend / Timer Shorten color the word "extend" green and "shorten" red.
-
-### fadata.json
-- Removed every `...` from event and action names.
-- Events and actions that show a parameter end their name with ` -`, for example `Reveal around Waypoint - 5`.
-- `%1` placeholders in names and descriptions are now real commas (`Destroyed, Units, All -`), and action 45 is named `Stop Ion Storm`.
-
-### Info box
-- Event and action lines start with just their number (`0: Production begins - 3`), since the Events and Actions sections already name them.
 
 ### Documentation
 - README has new sections on house colors and script actions.

@@ -2495,7 +2495,21 @@ function displayInfo(raw){
             d.appendChild(evLabel);
             // Which values to show: both when the type uses P1, otherwise only the meaningful one
             var shown;
+            var knownDef = typeof events !== 'undefined' && events && events[t];
             if(def.p[0] > 0) shown = [0, 1];
+            else if(knownDef && !def.p.some(x => x > 0)) {
+                // No parameter at all (e.g. 0 -No Event-, Spied upon); flag any non-zero leftover value
+                shown = [];
+                var stray = (ev.p || []).filter(v => String(v).trim() !== '' && Number(v) !== 0);
+                if(stray.length){
+                    var bad = document.createElement('span');
+                    bad.className = 'param-stray';
+                    bad.textContent = stray.join(', ') + ' (should be 0)';
+                    bad.title = 'This event takes no parameter, so the game ignores this value.';
+                    d.appendChild(document.createTextNode(' '));
+                    d.appendChild(bad);
+                }
+            }
             else if(ev.p.length > 1) shown = [1];   // Two-value event whose first value is unused (e.g. Phobos 606)
             else shown = [0];
             var evRefs = eventVarRefs(t, ev.p);
@@ -2505,6 +2519,8 @@ function displayInfo(raw){
                 // A single value is described by the P2 type; with two values, each has its own type
                 var pType = ev.p.length === 1 ? def.p[1] : def.p[k];
                 if(pType == TEAM_PARAM_TYPE) d.appendChild(makeTeamIdSpan(ev.p[k]));
+                else if(WAYPOINT_PARAM_TYPES.has(pType)) d.appendChild(makeWaypointNode(String(ev.p[k]).trim()));
+                else if(SUPERWEAPON_PARAM_TYPES.has(pType)) d.appendChild(document.createTextNode('Superweapon #' + String(ev.p[k]).trim()));
                 else d.appendChild(makeParamNode(ev.p[k], evRefs[k]));
             });
             d2.appendChild(d);
@@ -2557,7 +2573,7 @@ function displayInfo(raw){
             d.title = `${tRaw}: ${aDef.description}`;
 
             var labelSpan = document.createElement('span');
-            setLabelWithSetClear(labelSpan, `${i}: ${aDef.name}`, [25, 26, 56, 57].includes(tNum));
+            setLabelWithSetClear(labelSpan, `${i}: ${aDef.name}`, [25, 26, 56, 57, 61, 62].includes(tNum));
             d.appendChild(labelSpan);
             var acRefs = actionVarRefs(tNum, raw.actions[i].p);
 
@@ -2575,7 +2591,7 @@ function displayInfo(raw){
                     }
                     if (j == 6) {
                         var wpVal = raw.actions[i].p[j];
-                        d.appendChild(document.createTextNode(`@${wp(wpVal)}`));
+                        d.appendChild(makeWaypointNode(wp(wpVal)));
                         continue;
                     }
 
@@ -2594,7 +2610,30 @@ function displayInfo(raw){
                         reSpan.textContent = val.trim();          // the number carries the color
                         reSpan.title = re[0];
                         d.appendChild(reSpan);
-                        d.appendChild(document.createTextNode(' (' + re[1] + ')'));
+                        var reDesc = document.createElement('span');
+                        reDesc.className = reSpan.className;
+                        reDesc.textContent = ' (' + re[1] + ')';
+                        d.appendChild(reDesc);
+                        continue;
+                    }
+                    if (j == 1 && RANGED_ACTION_PARAMS[tNum]) {
+                        // Value from a fixed list (48 camera speed, 52 light behavior); out-of-range values in yellow
+                        var rp = RANGED_ACTION_PARAMS[tNum];
+                        var idxVal = rangedParamIndex(rp, val);
+                        if (idxVal >= 0) {
+                            d.appendChild(document.createTextNode(val.trim() + ' (' + rp.names[idxVal] + ')'));
+                        } else {
+                            var badVal = document.createElement('span');
+                            badVal.className = 'param-stray';
+                            badVal.textContent = val.trim() + ' (should be 0-' + (rp.names.length - 1) + ')';
+                            badVal.title = rangedParamHint(rp);
+                            d.appendChild(badVal);
+                        }
+                        continue;
+                    }
+                    if (j == 1 && aDef.p[1] == 30 && aDef.p[6] > 0) {
+                        // Waypoint actions that store the waypoint in the last value (112, 116, 128); this one is unused
+                        d.lastChild.remove();
                         continue;
                     }
                     if (j == 1 && tNum === 108 && POWERUP_TYPES[Number(val)] && /^\s*\d+\s*$/.test(val)) {
@@ -2616,6 +2655,11 @@ function displayInfo(raw){
                         continue;
                     }
 
+                    if (WAYPOINT_PARAM_TYPES.has(aDef.p[j])) {
+                        // Waypoint number: shown as @N, like the waypoint stored in the last value
+                        d.appendChild(makeWaypointNode(val.trim()));
+                        continue;
+                    }
                     if (clickableActionIds.has(tNum) || aDef.p[j] == TEAM_PARAM_TYPE) {
                         d.appendChild(makeTeamIdSpan(val));
                     } else {
@@ -2631,15 +2675,47 @@ function displayInfo(raw){
     }
 }
 
+// fadata.json parameter types that hold a waypoint number (shown as @N)
+const WAYPOINT_PARAM_TYPES = new Set([30, 49]);   // 49: event 77, first value
+// fadata.json parameter types that hold a [SuperWeaponTypes] index (shown as Superweapon #N)
+const SUPERWEAPON_PARAM_TYPES = new Set([52]);   // event 77, second value
+
+// Waypoint shown as a colored "@N"
+function makeWaypointNode(n){
+    const span = document.createElement('span');
+    span.className = 'waypoint-ref';
+    span.textContent = '@' + n;
+    return span;
+}
+
+// Trigger actions whose first value is picked from a fixed list
+const RANGED_ACTION_PARAMS = {
+    48: { action: 'Center Camera at Waypoint', label: 'camera speed',
+          names: ['Very Slow', 'Slow', 'Normal', 'Fast', 'Very Fast'] },
+    52: { action: 'Change Light Behavior', label: 'light behavior',
+          names: ['None', 'Use rules.ini setting', 'Circle', 'Follow enemy'] }
+};
+// Index into rp.names, or -1 when the value is not a whole number in range
+function rangedParamIndex(rp, value){
+    const v = String(value).trim();
+    if(!/^\d+$/.test(v)) return -1;
+    const n = Number(v);
+    return n < rp.names.length ? n : -1;
+}
+function rangedParamHint(rp){
+    const list = rp.names.map((n, i) => i + ' ' + n);
+    return 'Valid values are ' + list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] + '.';
+}
+
 // Event/action label; for the local set/clear and timer extend/shorten types the word
-// "set"/"extend" is green and "clear"/"shorten" red
+// "set"/"extend"/"on" is green and "clear"/"shorten"/"off" red
 function setLabelWithSetClear(el, text, colorWord){
-    const m = colorWord ? /\b(set|clear|extend|shorten)\b/i.exec(text) : null;
+    const m = colorWord ? /\b(set|clear|extend|shorten|on|off)\b/i.exec(text) : null;
     if (!m) { el.textContent = text; return; }
     el.textContent = '';
     el.appendChild(document.createTextNode(text.slice(0, m.index)));
     const w = document.createElement('span');
-    w.className = /^(set|extend)$/i.test(m[1]) ? 'word-set' : 'word-clear';
+    w.className = /^(set|extend|on)$/i.test(m[1]) ? 'word-set' : 'word-clear';
     w.textContent = m[1];
     el.appendChild(w);
     el.appendChild(document.createTextNode(text.slice(m.index + m[1].length)));
@@ -2744,7 +2820,10 @@ const ISSUE_TYPES = {
     'orphan-tag':          { severity: 'warning', group: 'Tags without a trigger' },
     'undeclared-variable': { severity: 'warning', group: 'Undeclared local variables' },
 	'no-triggers':         { severity: 'warning', group: 'Map structure' },
-    'no-tags':             { severity: 'warning', group: 'Triggers without a tag' }
+    'no-tags':             { severity: 'warning', group: 'Triggers without a tag' },
+    'redundant-entry':     { severity: 'warning', group: 'Redundant events or actions' },
+    'unused-parameter':    { severity: 'warning', group: 'Parameters on events that take none' },
+    'out-of-range':        { severity: 'warning', group: 'Parameters out of range' }
 };
 
 var issueSeq = 0;
@@ -3438,6 +3517,52 @@ function parseText(data){
                 item
             ));
             console.log(error);
+        }
+
+        // Event 0 (-No Event-) and action 0 (-No Action-) do nothing
+        const countZero = list => (list || []).filter(e => Number(e.type) === 0).length;
+        const noEvents  = countZero(obj.events);
+        const noActions = countZero(obj.actions);
+        if(noEvents || noActions){
+            const parts = [];
+            if(noEvents)  parts.push(noEvents  === 1 ? 'a redundant event'  : `${noEvents} redundant events`);
+            if(noActions) parts.push(noActions === 1 ? 'a redundant action' : `${noActions} redundant actions`);
+            warning.push(makeIssue(
+                'redundant-entry',
+                `Trigger ${item} (${arr[2]}) has ${parts.join(' and ')} (type 0).`,
+                item,
+                'Event 0 (-No Event-) and action 0 (-No Action-) do nothing and can be removed.'
+            ));
+        }
+
+        // Actions whose value comes from a fixed list (48 camera speed, 52 light behavior)
+        (obj.actions || []).forEach(function(ac, idx){
+            const rp = RANGED_ACTION_PARAMS[Number(ac.type)];
+            if(!rp || rangedParamIndex(rp, ac.p[1]) >= 0) return;
+            const max = rp.names.length - 1;
+            warning.push(makeIssue(
+                'out-of-range',
+                `Trigger ${item} (${arr[2]}) action ${idx} (${rp.action}) has ${rp.label} ${String(ac.p[1]).trim()}, which is outside 0-${max}.`,
+                item,
+                rangedParamHint(rp)
+            ));
+        });
+
+        // Events that take no parameter but have a non-zero value set
+        const evDefs = (typeof events !== 'undefined' && events) ? events : null;
+        if(evDefs){
+            (obj.events || []).forEach(function(ev, idx){
+                const def = evDefs[ev.type];
+                if(!def || def.p.some(x => x > 0)) return;
+                const extra = (ev.p || []).filter(v => String(v).trim() !== '' && Number(v) !== 0);
+                if(!extra.length) return;
+                warning.push(makeIssue(
+                    'unused-parameter',
+                    `Trigger ${item} (${arr[2]}) event ${idx} (${def.name}) takes no parameter but has ${extra.join(', ')} set.`,
+                    item,
+                    'The game ignores this value. It is usually left over from a different event type.'
+                ));
+            });
         }
 
         // Customized nodes property
