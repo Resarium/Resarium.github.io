@@ -76,12 +76,12 @@
       "p": [0, 0, 0]
     },
     "15": {
-      "name": "Destroyed, Buildings, # -",
+      "name": "Destroyed, Buildings -",
       "description": "Triggers when the number of buildings, owned by the trigger's owning House, have been destroyed.",
       "p": [0, 6, 0]
     },
     "16": {
-      "name": "Destroyed, Units, # -",
+      "name": "Destroyed, Units -",
       "description": "Triggers when the number of units, owned by the trigger's owning House, have been destroyed.",
       "p": [0, 6, 0]
     },
@@ -301,7 +301,7 @@
       "p": [0, 2, 0]
     },
     "60": {
-      "name": "TechType exists, # -",
+      "name": "TechType exists -",
       "description": "True if there are at least this many of this type, belonging to anyone.",
       "p": [48, 46, 0]
     },
@@ -406,12 +406,12 @@
       "p": [48, 46, 0]
     },
     "81": {
-      "name": "House owns TechType, # -",
+      "name": "House owns TechType -",
       "description": "Triggers while the trigger's owning House has at least this many of the specified TechType.",
       "p": [48, 46, 0]
     },
     "82": {
-      "name": "House owns TechType, less than # -",
+      "name": "House owns TechType, less than -",
       "description": "Triggers while the trigger's owning House has no more than this many of the specified TechType.",
       "p": [48, 46, 0]
     },
@@ -431,7 +431,7 @@
       "p": [0, 2, 0]
     },
     "86": {
-      "name": "TechType exists, less than # -",
+      "name": "TechType exists, less than -",
       "description": "True if there are no more than this many of this type on the map, belonging to anyone.",
       "p": [48, 46, 0]
     },
@@ -1208,7 +1208,7 @@
       "p": [0, 0, 0, 0, 0, 0, 1]
     },
     "110": {
-      "name": "Pause Game for # seconds -",
+      "name": "Pause Game for seconds -",
       "description": "This will pause the game for the specified seconds.",
       "p": [0, 6, 0, 0, 0, 0, 0]
     },
