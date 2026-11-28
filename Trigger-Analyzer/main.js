@@ -1821,7 +1821,7 @@ document.getElementById("btnCenterView").addEventListener("click", function () {
     if (window.network) network.fit();
 });
 
-// Trigger event and action definitions (fadata.ini, map editor format)
+// Trigger event and action definitions (triggers.ini, map editor format)
 //   [EventsRA2]  ID=Name,P1,P2,TagNeeded,0,Description,1,1,ID
 //   [ActionsRA2] ID=Name,P1,P2,P3,P4,P5,P6,UsesWaypoint,0,0,Description,1,1,ID
 // Commas inside a name or description are written as %1.
@@ -1849,14 +1849,14 @@ function parseFadataIni(text){
     });
     return out;
 }
-fetch('./fadata.ini')
+fetch('./triggers.ini')
     .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
     .then(function(text){
         const data = parseFadataIni(text);
         events = data.events;
         actions = data.actions;
     })
-    .catch(err => console.log('fadata.ini did not load, events and actions are shown by number only.', err));
+    .catch(err => console.log('triggers.ini did not load, events and actions are shown by number only.', err));
 var events = [];
 var actions = [];
 
@@ -2269,7 +2269,7 @@ function actionVarRefs(type, p){
 }
 
 // A parameter value as a chip when it names a trigger or variable, otherwise as text
-// fadata.ini [ParamTypes] code for a TeamType parameter
+// triggers.ini [ParamTypes] code for a TeamType parameter
 const TEAM_PARAM_TYPE = 7;
 
 function makeParamNode(value, refId){
@@ -2434,25 +2434,25 @@ function displayInfo(raw){
         const evDef = function(t){
             return (typeof events !== 'undefined' && events && events[t]) ? events[t] : {
                 name: 'Unknown event ' + t,
-                description: 'Not present in fadata.ini',
+                description: 'Not present in triggers.ini',
                 p: [0, 0]
             };
         };
         const acDef = function(t){
             return (typeof actions !== 'undefined' && actions && actions[t]) ? actions[t] : {
                 name: 'Unknown action ' + t,
-                description: 'Not present in fadata.ini',
+                description: 'Not present in triggers.ini',
                 p: [0, 0, 0, 0, 0, 0, 0]
             };
         };
 
-        // Warn if fadata is missing
+        // Warn if triggers.ini is missing
         if (typeof events === 'undefined' || !events || events.length === 0) {
             var warn = document.createElement('div');
             warn.className = 'listItem';
-            warn.innerHTML = "<span class='yellow'>fadata.ini did not load, so event and "
+            warn.innerHTML = "<span class='yellow'>triggers.ini did not load, so event and "
                            + "action names are unavailable. Serve the page over http rather "
-                           + "than opening the file directly, and check that fadata.ini sits "
+                           + "than opening the file directly, and check that triggers.ini sits "
                            + "next to main.js.</span>";
             info.appendChild(warn);
         }
@@ -2692,9 +2692,9 @@ function displayInfo(raw){
     }
 }
 
-// fadata.ini parameter types that hold a waypoint number (shown as @N)
+// triggers.ini parameter types that hold a waypoint number (shown as @N)
 const WAYPOINT_PARAM_TYPES = new Set([30, 49]);   // 49: event 77, first value
-// fadata.ini parameter types that hold a [SuperWeaponTypes] index (shown as Superweapon #N)
+// triggers.ini parameter types that hold a [SuperWeaponTypes] index (shown as Superweapon #N)
 const SUPERWEAPON_PARAM_TYPES = new Set([52]);   // event 77, second value
 
 // Waypoint shown as a colored "@N"

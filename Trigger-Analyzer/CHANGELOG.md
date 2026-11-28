@@ -27,6 +27,8 @@
 - `%1` placeholders in names and descriptions are shown as real commas (`Destroyed, Units, All -`), and action 45 is named `Stop Ion Storm`.
 - The analyzer now loads its event and action definitions from `fadata.ini` (map editor format, `[EventsRA2]` and `[ActionsRA2]`, commas written as `%1`) instead of `fadata.json`. `fadata.json` and the `ini_parse.js` converter are no longer used.
 - `fadata.ini` definitions are now maintained here rather than relying on obtaining one from a Final Alert 2 map editor.
+- The definitions file is renamed from `fadata.ini` to `triggers.ini`.
+- Ares events (62-88) and actions (92, 93, 146-149) end their name with `(Ares)`, like Phobos entries end with `(Phobos)`, and `; Ares 3.0` / `; Phobos` comment lines mark each group in `triggers.ini`.
 
 ### Info box
 - Waypoints are always shown as `@N`, whether the event or action stores the waypoint as a number (`Reveal around Waypoint - @7`, `Comes near Waypoint - @12`) or in its last value (`Jump Camera at Waypoint - @25`). They are colored light blue (darker blue in light mode), @ included.

@@ -44,7 +44,7 @@ Trigger-Analyzer recognizes the trigger events and actions added by [Phobos](htt
 
 ## Running locally
 
-The tool is a static page and needs no backend, so it can be saved and used offline. Browsers block `fadata.ini`, `scripts.ini` and `colors.ini` from loading when `index.html` is opened directly from disk, so serve the folder with any static file server instead, for example:
+The tool is a static page and needs no backend, so it can be saved and used offline. Browsers block `triggers.ini`, `scripts.ini` and `colors.ini` from loading when `index.html` is opened directly from disk, so serve the folder with any static file server instead, for example:
 
 ```sh
 npx serve .
@@ -54,7 +54,7 @@ python -m http.server
 
 ## Trigger data
 
-Event and action definitions live in `fadata.ini`, in the map editor's format, and can be edited by hand. The definitions are maintained in this repository: vanilla *Red Alert 2* and *Yuri's Revenge*, [Ares](#ares-support) and [Phobos](#phobos-support) events and actions.
+Event and action definitions live in `triggers.ini`, in the map editor's `fadata.ini` format, and can be edited by hand. The definitions are maintained in this repository: vanilla *Red Alert 2* and *Yuri's Revenge*, [Ares](#ares-support) and [Phobos](#phobos-support) events and actions.
 
 ```ini
 [EventsRA2]
@@ -70,6 +70,7 @@ Event and action definitions live in `fadata.ini`, in the map editor's format, a
 - Commas inside a name or description are written as `%1`, as the map editor does.
 - P1, P2 and so on are `[ParamTypes]` codes. A value above 0 means that parameter is shown. For actions, `UsesWaypoint` set to 1 means the last value is a waypoint.
 - Entries are keyed by their type ID, so Ares and Phobos IDs (500 and up) can be listed in any order.
+- Ares entries end their name with `(Ares)` and Phobos entries with `(Phobos)`, and comment lines (`; Ares 3.0`, `; Phobos`) mark where each group starts. `scripts.ini` marks Ares and Phobos script actions the same way.
 
 ## House colors
 
