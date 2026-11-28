@@ -2521,6 +2521,9 @@ function displayInfo(raw){
         var clickableActionIds = new Set([4, 5, 7, 80, 104, 107]);
         // Actions whose last value is a number rather than a waypoint, and how to show it
         var fmtSeconds = n => { var sec = Number(n) / 15; return (Number.isFinite(sec) ? +sec.toFixed(1) : n) + ' seconds'; };
+        // Retint actions 142/143/144: color the amount toward red, green or blue
+        // (theme-aware shades from index.html, readable on dark and light backgrounds)
+        var RETINT_COLORS = { 142: 'var(--retint-red)', 143: 'var(--retint-green)', 144: 'var(--retint-blue)' };
         // Action 55 radar event types: [color, meaning]
         var RADAR_EVENTS = {
             0: ['Magenta', 'Combat'], 1: ['Gold', 'Non-combat'], 2: ['Gold', 'Drop zone'],
@@ -2589,6 +2592,15 @@ function displayInfo(raw){
                         reSpan.title = re[0];
                         d.appendChild(reSpan);
                         d.appendChild(document.createTextNode(' (' + re[1] + ')'));
+                        continue;
+                    }
+                    if (j == 1 && RETINT_COLORS[tNum]) {
+                        // Retint Red/Green/Blue: blend from the normal text color (0) to the full color (100+)
+                        var pct = Math.max(0, Math.min(100, Number(val) || 0));
+                        var tint = document.createElement('span');
+                        tint.textContent = val;
+                        tint.style.color = 'color-mix(in srgb, ' + RETINT_COLORS[tNum] + ' ' + pct + '%, currentColor)';
+                        d.appendChild(tint);
                         continue;
                     }
                     if (j == 1 && tNum === 131 && val.trim() === '0') {
