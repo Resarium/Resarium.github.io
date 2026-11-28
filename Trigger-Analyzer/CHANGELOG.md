@@ -70,6 +70,7 @@
 - 131 hides the building type when it is 0 (not set).
 - 55 Create Radar Event shows the event type number in its radar color (magenta, gold or cyan) followed by its meaning, for example `3 (Base under attack)`.
 - 142, 143 and 144 Retint Red, Green and Blue color the amount on a gradient from the normal text color at 0 to full red, green or blue at 100 (values above 100 count as 100), using shades that stay readable in dark and light mode.
+- 108 Create Goodie Crate names the crate type from the [PowerUps] list, for example `0 (Money) @169`.
 
 ### Documentation
 - README has new sections on house colors and script actions.

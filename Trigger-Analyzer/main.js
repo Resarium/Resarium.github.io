@@ -2524,6 +2524,9 @@ function displayInfo(raw){
         // Retint actions 142/143/144: color the amount toward red, green or blue
         // (theme-aware shades from index.html, readable on dark and light backgrounds)
         var RETINT_COLORS = { 142: 'var(--retint-red)', 143: 'var(--retint-green)', 144: 'var(--retint-blue)' };
+        // Action 108 crate types ([PowerUps] order)
+        var POWERUP_TYPES = ['Money', 'Unit', 'HealBase', 'Cloak', 'Explosion', 'Explosion', 'Money', 'Darkness', 'Reveal',
+            'Armor', 'Speed', 'Firepower', 'ICBM', 'Invulnerability', 'Veteran', 'IonStorm', 'Gas', 'Tiberium', 'Pod'];
         // Action 55 radar event types: [color, meaning]
         var RADAR_EVENTS = {
             0: ['Magenta', 'Combat'], 1: ['Gold', 'Non-combat'], 2: ['Gold', 'Drop zone'],
@@ -2592,6 +2595,10 @@ function displayInfo(raw){
                         reSpan.title = re[0];
                         d.appendChild(reSpan);
                         d.appendChild(document.createTextNode(' (' + re[1] + ')'));
+                        continue;
+                    }
+                    if (j == 1 && tNum === 108 && POWERUP_TYPES[Number(val)] && /^\s*\d+\s*$/.test(val)) {
+                        d.appendChild(document.createTextNode(val.trim() + ' (' + POWERUP_TYPES[Number(val)] + ')'));
                         continue;
                     }
                     if (j == 1 && RETINT_COLORS[tNum]) {
