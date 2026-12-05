@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05
+
+### Info box
+- Event 86 is renamed `TechType exists (Ares)` and shows its values as `YAPPET ≤ 5`.
+- Event 82 is renamed `House owns TechType (Ares)` and shows its values the same way (`YAPPET ≤ 5`).
+
 ## 2026-11-28: Trigger details and warnings
 
 ### Trigger actions

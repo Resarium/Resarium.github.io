@@ -2530,6 +2530,11 @@ function displayInfo(raw){
             else if(ev.p.length > 1) shown = [1];   // Two-value event whose first value is unused (e.g. Phobos 606)
             else shown = [0];
             var evRefs = eventVarRefs(t, ev.p);
+            if((Number(t) === 82 || Number(t) === 86) && ev.p.length > 1){
+                // 82 House owns TechType / 86 TechType exists (Ares), at most N: first value is the count, second the TechType
+                d.appendChild(document.createTextNode(' ' + String(ev.p[1]).trim() + ' \u2264 ' + String(ev.p[0]).trim()));
+                shown = [];
+            }
             shown.forEach(function(k){
                 if(ev.p[k] === undefined) return;
                 d.appendChild(document.createTextNode(' '));
