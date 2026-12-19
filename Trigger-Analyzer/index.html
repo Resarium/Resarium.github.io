@@ -355,6 +355,7 @@ body.light-mode .filter-toggle:hover {
     padding: 0;
     box-sizing: border-box;
 }
+a.icon-btn { text-decoration: none; }
 .icon-btn svg {
     width: 20px;
     height: 20px;
@@ -522,6 +523,34 @@ body.light-mode .param-stray { color: #8a6500; }
 body.light-mode .radar-magenta { color: #a000a0; }
 body.light-mode .radar-gold    { color: #8a6500; }
 body.light-mode .radar-cyan    { color: #00737d; }
+
+/* Event and action values: houses, superweapons, crates, names, EVA voice, ambient light */
+.house-param     { color: #ffa040; font-weight: 600; }
+.superweapon-ref { color: #ff6f91; font-weight: 600; }
+.asset-text      { color: #c5a3ff; }
+.asset-audio     { color: #4dd0b4; }
+.asset-movie     { color: #e6ee9c; }
+.crate-money     { color: #ffd54f; font-weight: 600; }
+.crate-good      { color: #69f0ae; font-weight: 600; }
+.crate-harmful   { color: #ff5252; font-weight: 600; }
+.eva-voice       { font-weight: 600; }
+.eva-voice.has-color { color: var(--house-color); }
+.eva-voice.eva-off   { color: #9e9e9e; }
+.ambient-level   { font-weight: 600; }
+.techtype-ref    { color: #aeea00; font-weight: 600; }
+body.light-mode .house-param     { color: #a84e00; }
+body.light-mode .superweapon-ref { color: #c2185b; }
+body.light-mode .asset-text      { color: #6a3fb5; }
+body.light-mode .asset-audio     { color: #00796b; }
+body.light-mode .asset-movie     { color: #6d6500; }
+body.light-mode .crate-money     { color: #8a6500; }
+body.light-mode .crate-good      { color: #1b7a3e; }
+body.light-mode .crate-harmful   { color: #c62828; }
+body.light-mode .eva-voice.eva-off { color: #616161; }
+body.light-mode .techtype-ref    { color: #4f7000; }
+/* Ambient light: night (0) to sunlight (100) */
+:root { --ambient-dark: #8c9eff; --ambient-bright: #fff176; }
+body.light-mode { --ambient-dark: #283593; --ambient-bright: #9a5800; }
 .yellow { color: goldenrod; font-weight: bold; }
 .red { color: red; text-decoration: line-through; font-weight: bold; }
 
@@ -1199,6 +1228,11 @@ body.light-mode .sb-issues:hover {
                 aria-pressed="false" aria-expanded="false" aria-controls="legendPanel">
             <i data-lucide="square-chart-gantt"></i><span class="tb-text">Legend</span>
         </button>
+
+        <a id="btnCode" class="icon-btn tb-labeled" href="https://github.com/Resarium/Resarium.github.io/tree/main/Trigger-Analyzer"
+           target="_blank" rel="noopener" title="View the source code on GitHub">
+            <i data-lucide="code"></i><span class="tb-text">Code</span>
+        </a>
 
         <button id="toggleTheme" class="icon-btn" title="Toggle Light Mode">
             <i id="themeIcon" data-lucide="sun"></i>

@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-19
+
+### Toolbar
+- New Code button (next to the theme toggle) opens the Trigger-Analyzer source on GitHub in a new tab.
+
+### Info box
+- Action 115 reads `Flash CAOILR Cameo for 80 frames (5.3 ingame seconds)`.
+- Action 131 reads `Flash Building GAPOWR for 45 frames (3 ingame seconds)` (the building is left out when it is 0).
+- Action 132 reads `Set Superweapon #2 recharge time to 150 frames (10 ingame seconds)`.
+- Action 139 reads `Blackout Radar for 300 frames (20 ingame seconds)`.
+- Event 61 reads `Techtype YAPPET doesn't exist`, with the TechType name in lime green (darker green in light mode); its unused number is no longer shown.
+- Events 60, 78, 80, 81, 82, 86, 601, 602 and 604 show their TechType name in the same color.
+- Superweapon events and actions (33, 34, 75-77, 129, 132-134, 505, 506) show the superweapon index as `#2` instead of `Superweapon #2`, since their name already says Superweapon.
+- Action 114 reads `Set Tab to 2 (Infantry)` (0 Buildings, 1 Defenses, 2 Infantry, 3 Units/Aircraft); other values show in yellow as `5 (should be 0-3)`.
+- House values of events and actions are shown in one orange color with the house name from `[Houses]`, for example `Thieved by - 0 (Americans)`. `-1` reads `(any house)`, 4475-4482 read `(<Player @A>)` to `(<Player @H>)`, and Phobos 505/506 name their -1/-2/-3 values.
+- Superweapons are shown as `Superweapon #N` in rose, also for 33/34/134 and Ares events 75/76, which used to show a bare number.
+- Ambient light levels (events 45/46, action 73) are colored on a gradient from a night blue at 0 to sunlight yellow at 100.
+- Crate types (108, Phobos 600) are colored by what they do: gold for Money and Tiberium, red for Explosion, Darkness, IonStorm and Gas, green for the rest. Phobos 600 now names the crate too.
+- Text labels (lavender), sounds, themes and speech (teal) and movies (olive) each have their own color.
+- Ares 148 Set EVA voice names the side in its loading screen color: `-1 (EVA disabled)`, `0 (GDI/Allies)`, `1 (Nod/Soviet)`, `2 (Yuri/Thirdside)`, `3 (Fourthside)`. Other values are shown in yellow with "(should be -1 to 3)".
+- All of these colors have a dark theme and a light theme shade.
+
 ## 2026-12-05
 
 ### Info box

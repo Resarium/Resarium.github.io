@@ -272,7 +272,13 @@ var HouseColors = (function () {
              + `${safe}${c.exact ? '' : '<span class="house-approx">~</span>'}</span>`;
     }
 
-    return { resolve, colorFor, html, shades };
+    // Theme-aware style for a colors.ini color name (EVA voice sides): { rgb, style } or null
+    function styleForColor(colorName) {
+        const c = resolve(colorName);
+        return c ? { rgb: c.rgb, style: shadeStyle(c.rgb) } : null;
+    }
+
+    return { resolve, colorFor, html, shades, styleForColor };
 })();
 window.HouseColors = HouseColors;
 
@@ -2530,9 +2536,19 @@ function displayInfo(raw){
             else if(ev.p.length > 1) shown = [1];   // Two-value event whose first value is unused (e.g. Phobos 606)
             else shown = [0];
             var evRefs = eventVarRefs(t, ev.p);
+            if(Number(t) === 61){
+                // 61 TechType does not exist: only the TechType (second value) matters, the number is unused
+                evLabel.textContent = i + ': Techtype ';
+                d.appendChild(makeTechTypeNode(ev.p.length > 1 ? ev.p[1] : ev.p[0]));
+                d.appendChild(document.createTextNode(" doesn't exist"));
+                d2.appendChild(d);
+                continue;
+            }
             if((Number(t) === 82 || Number(t) === 86) && ev.p.length > 1){
                 // 82 House owns TechType / 86 TechType exists (Ares), at most N: first value is the count, second the TechType
-                d.appendChild(document.createTextNode(' ' + String(ev.p[1]).trim() + ' \u2264 ' + String(ev.p[0]).trim()));
+                d.appendChild(document.createTextNode(' '));
+                d.appendChild(makeTechTypeNode(ev.p[1]));
+                d.appendChild(document.createTextNode(' \u2264 ' + String(ev.p[0]).trim()));
                 shown = [];
             }
             shown.forEach(function(k){
@@ -2542,8 +2558,9 @@ function displayInfo(raw){
                 var pType = ev.p.length === 1 ? def.p[1] : def.p[k];
                 if(pType == TEAM_PARAM_TYPE) d.appendChild(makeTeamIdSpan(ev.p[k]));
                 else if(WAYPOINT_PARAM_TYPES.has(pType)) d.appendChild(makeWaypointNode(String(ev.p[k]).trim()));
-                else if(SUPERWEAPON_PARAM_TYPES.has(pType)) d.appendChild(document.createTextNode('Superweapon #' + String(ev.p[k]).trim()));
-                else d.appendChild(makeParamNode(ev.p[k], evRefs[k]));
+                else if(pType == 6 && AMBIENT_LIGHT_EVENTS.has(Number(t))) d.appendChild(makeAmbientNode(ev.p[k]));
+                else if(pType == TECHTYPE_PARAM_TYPE && TECHTYPE_COLOR_EVENTS.has(Number(t))) d.appendChild(makeTechTypeNode(ev.p[k]));
+                else d.appendChild(makeTypedParamNode(ev.p[k], pType) || makeParamNode(ev.p[k], evRefs[k]));
             });
             d2.appendChild(d);
         }
@@ -2562,9 +2579,6 @@ function displayInfo(raw){
         // Retint actions 142/143/144: color the amount toward red, green or blue
         // (theme-aware shades from index.html, readable on dark and light backgrounds)
         var RETINT_COLORS = { 142: 'var(--retint-red)', 143: 'var(--retint-green)', 144: 'var(--retint-blue)' };
-        // Action 108 crate types ([PowerUps] order)
-        var POWERUP_TYPES = ['Money', 'Unit', 'HealBase', 'Cloak', 'Explosion', 'Explosion', 'Money', 'Darkness', 'Reveal',
-            'Armor', 'Speed', 'Firepower', 'ICBM', 'Invulnerability', 'Veteran', 'IonStorm', 'Gas', 'Tiberium', 'Pod'];
         // Action 55 radar event types: [color, meaning]
         var RADAR_EVENTS = {
             0: ['Magenta', 'Combat'], 1: ['Gold', 'Non-combat'], 2: ['Gold', 'Drop zone'],
@@ -2586,6 +2600,31 @@ function displayInfo(raw){
                 return span;
             }
         };
+        // Actions shown as a sentence: "Flash CAOILR Cameo for 80 frames (5.3 ingame seconds)"
+        var fmtFrames = n => {
+            var v = String(n == null ? '' : n).trim();
+            var sec = Number(v) / 15;
+            return v + (v !== '' && Number.isFinite(sec) ? ' frames (' + (+sec.toFixed(1)) + ' ingame seconds)' : '');
+        };
+        var SIDEBAR_TABS = ['Buildings', 'Defenses', 'Infantry', 'Units/Aircraft'];   // action 114
+        var SENTENCE_ACTIONS = {
+            115: (p, refs) => ['Flash ', makeParamNode(p[1], refs[1]), ' Cameo for ' + fmtFrames(p[6])],
+            131: (p, refs) => String(p[1]).trim() === '0'
+                ? ['Flash Building for ' + fmtFrames(p[6])]                 // no building type set
+                : ['Flash Building ', makeParamNode(p[1], refs[1]), ' for ' + fmtFrames(p[6])],
+            132: p => ['Set Superweapon ', makeSuperweaponNode(p[1]), ' recharge time to ' + fmtFrames(p[6])],
+            139: p => ['Blackout Radar for ' + fmtFrames(p[1])],
+            114: p => {                                                    // sidebar tab, 0-3
+                var v = String(p[1]).trim();
+                var tab = /^\d+$/.test(v) ? SIDEBAR_TABS[Number(v)] : undefined;
+                if (tab) return ['Set Tab to ' + v + ' (' + tab + ')'];
+                var bad = document.createElement('span');
+                bad.className = 'param-stray';
+                bad.textContent = v + ' (should be 0-3)';
+                bad.title = SIDEBAR_TABS.map((t, k) => k + ' = ' + t).join(', ');
+                return ['Set Tab to ', bad];
+            }
+        };
         for (var i = 0; i < (raw.actions||[]).length; i++) {
             var tRaw = raw.actions[i].type;
             var tNum = Number(tRaw);
@@ -2598,6 +2637,16 @@ function displayInfo(raw){
             setLabelWithSetClear(labelSpan, `${i}: ${aDef.name}`, [25, 26, 56, 57, 61, 62].includes(tNum));
             d.appendChild(labelSpan);
             var acRefs = actionVarRefs(tNum, raw.actions[i].p);
+
+            if (SENTENCE_ACTIONS[tNum]) {
+                // Shown as a sentence instead of the name followed by its values
+                labelSpan.textContent = i + ': ';
+                SENTENCE_ACTIONS[tNum](raw.actions[i].p, acRefs).forEach(part => {
+                    d.appendChild(part instanceof Node ? part : document.createTextNode(part));
+                });
+                d3.appendChild(d);
+                continue;
+            }
 
             for (var j = 0; j < 7; j++) {
                 if (aDef.p[j] > 0) {
@@ -2621,7 +2670,7 @@ function displayInfo(raw){
 
                     if (j == 1 && (tNum === 129 || tNum === 132 || tNum === 133)) {
                         // Index into [SuperWeaponTypes]; 0 is the first superweapon
-                        d.appendChild(document.createTextNode('Superweapon #' + val));
+                        d.appendChild(makeSuperweaponNode(val));
                         continue;
                     }
                     if (j == 1 && tNum === 55 && RADAR_EVENTS[val.trim()]) {
@@ -2658,8 +2707,9 @@ function displayInfo(raw){
                         d.lastChild.remove();
                         continue;
                     }
-                    if (j == 1 && tNum === 108 && POWERUP_TYPES[Number(val)] && /^\s*\d+\s*$/.test(val)) {
-                        d.appendChild(document.createTextNode(val.trim() + ' (' + POWERUP_TYPES[Number(val)] + ')'));
+                    if (j == 1 && AMBIENT_LIGHT_ACTIONS.has(tNum)) {
+                        // Set ambient light: night color at 0 to sunlight at 100
+                        d.appendChild(makeAmbientNode(val));
                         continue;
                     }
                     if (j == 1 && RETINT_COLORS[tNum]) {
@@ -2685,7 +2735,9 @@ function displayInfo(raw){
                     if (clickableActionIds.has(tNum) || aDef.p[j] == TEAM_PARAM_TYPE) {
                         d.appendChild(makeTeamIdSpan(val));
                     } else {
-                        d.appendChild(makeParamNode(val, acRefs[j]));
+                        // Houses, superweapons, crates, EVA voices and movie/text/sound names have their own color
+                        var typed = makeTypedParamNode(val, aDef.p[j], (tNum === 505 || tNum === 506) ? PHOBOS_SW_HOUSES : null);
+                        d.appendChild(typed || makeParamNode(val, acRefs[j]));
                     }
                 }
             }
@@ -2699,8 +2751,17 @@ function displayInfo(raw){
 
 // triggers.ini parameter types that hold a waypoint number (shown as @N)
 const WAYPOINT_PARAM_TYPES = new Set([30, 49]);   // 49: event 77, first value
-// triggers.ini parameter types that hold a [SuperWeaponTypes] index (shown as Superweapon #N)
-const SUPERWEAPON_PARAM_TYPES = new Set([52]);   // event 77, second value
+
+// triggers.ini parameter type for a TechType name, and the events that show it colored
+const TECHTYPE_PARAM_TYPE = 46;
+const TECHTYPE_COLOR_EVENTS = new Set([60, 61, 78, 80, 81, 82, 86, 601, 602, 604]);
+// TechType name shown in the TechType color (lime, darker green in light mode)
+function makeTechTypeNode(value){
+    const span = document.createElement('span');
+    span.className = 'techtype-ref';
+    span.textContent = String(value == null ? '' : value).trim();
+    return span;
+}
 
 // Waypoint shown as a colored "@N"
 function makeWaypointNode(n){
@@ -2709,6 +2770,132 @@ function makeWaypointNode(n){
     span.textContent = '@' + n;
     return span;
 }
+
+// ---- Colored parameter values ------------------------------------------------
+// Each kind has its own class in index.html, with one shade for the dark theme and one for the light theme.
+
+// triggers.ini parameter types
+const HOUSE_PARAM_TYPE = 2;
+const SUPERWEAPON_INDEX_TYPES = new Set([20, 36, 52]);   // [SuperWeaponTypes] index (52: event 77, second value)
+const CRATE_PARAM_TYPE = 31;                              // 108 Create Goodie Crate, Phobos 600
+const EVA_PARAM_TYPE = 50;                                // Ares 148 Set EVA voice
+// Names: movie, CSF text label, sound, theme, speech
+const ASSET_PARAM_TYPES = {
+    12: { cls: 'asset-movie', kind: 'Movie' },
+    13: { cls: 'asset-text',  kind: 'CSF text label' },
+    16: { cls: 'asset-audio', kind: 'Sound effect' },
+    17: { cls: 'asset-audio', kind: 'Music theme' },
+    18: { cls: 'asset-audio', kind: 'EVA speech' }
+};
+// Events and actions whose number is an ambient light level (0-100)
+const AMBIENT_LIGHT_EVENTS = new Set([45, 46]);
+const AMBIENT_LIGHT_ACTIONS = new Set([73]);
+
+function makeSpan(cls, text, title){
+    const span = document.createElement('span');
+    if (cls) span.className = cls;
+    span.textContent = text;
+    if (title) span.title = title;
+    return span;
+}
+
+// House value of an event or action, all in one color: an index into the map's [Houses] list (the game
+// appends map houses to the rules houses, and maps list them in the same order), 4475-4482 for multiplayer
+// spawns, a negative special value, or a name.
+// specials: meanings of negative values for this event/action
+const SPAWN_HOUSE_FIRST = 4475;
+function makeHouseParamNode(value, specials){
+    const v = String(value == null ? '' : value).trim();
+    if (/^-\d+$/.test(v)) {
+        const meaning = (specials && specials[v]) || (v === '-1' ? 'any house' : null);
+        return makeSpan('house-param', v + (meaning ? ' (' + meaning + ')' : ''),
+            meaning ? 'House ' + v + ' means ' + meaning + '.' : 'House ' + v + ' has no known meaning here.');
+    }
+    if (/^\d+$/.test(v)) {
+        const n = Number(v);
+        if (n >= SPAWN_HOUSE_FIRST && n < SPAWN_HOUSE_FIRST + 8) {
+            const slot = String.fromCharCode(65 + n - SPAWN_HOUSE_FIRST);
+            return makeSpan('house-param', v + ' (<Player @' + slot + '>)', 'Multiplayer spawn ' + slot + '.');
+        }
+        const list = getSection('Houses');
+        const entry = list && list.entries.find(e => String(e.key).trim() === String(n));
+        const name = entry ? String(entry.value).trim() : '';
+        return name
+            ? makeSpan('house-param', v + ' (' + name + ')', 'House #' + v + ' in [Houses]: ' + name)
+            : makeSpan('house-param', v, 'House #' + v + ' is not listed under [Houses] in this map.');
+    }
+    return makeSpan('house-param', v, 'House ' + v);
+}
+
+// Superweapon index, shown as "#N" (every event and action that takes one already says Superweapon)
+function makeSuperweaponNode(n){
+    const v = String(n == null ? '' : n).trim();
+    return makeSpan('superweapon-ref', '#' + v, 'Index ' + v + ' in [SuperWeaponTypes] (0 is the first superweapon).');
+}
+
+// Ambient light level: from a night color at 0 to a sunlight color at 100 (values above 100 count as 100)
+function makeAmbientNode(value){
+    const v = String(value == null ? '' : value).trim();
+    const pct = Math.max(0, Math.min(100, Number(v) || 0));
+    const span = makeSpan('ambient-level', v, 'Ambient light ' + v + ' (0 is dark, 100 is full light).');
+    span.style.color = 'color-mix(in srgb, var(--ambient-bright) ' + pct + '%, var(--ambient-dark))';
+    return span;
+}
+
+// Crate type ([PowerUps] order), colored by what it does to whoever picks it up
+const POWERUP_TYPES = ['Money', 'Unit', 'HealBase', 'Cloak', 'Explosion', 'Explosion', 'Money', 'Darkness', 'Reveal',
+    'Armor', 'Speed', 'Firepower', 'ICBM', 'Invulnerability', 'Veteran', 'IonStorm', 'Gas', 'Tiberium', 'Pod'];
+const CRATE_GROUPS = {
+    Money: 'money', Tiberium: 'money',
+    Explosion: 'harmful', Darkness: 'harmful', IonStorm: 'harmful', Gas: 'harmful'
+};
+const CRATE_GROUP_NAMES = { money: 'Money crate', good: 'Helpful crate', harmful: 'Harmful crate' };
+function makeCrateNode(value){
+    const v = String(value == null ? '' : value).trim();
+    const name = /^\d+$/.test(v) ? POWERUP_TYPES[Number(v)] : null;
+    if (!name) return document.createTextNode(v);
+    const group = CRATE_GROUPS[name] || 'good';
+    return makeSpan('crate-' + group, v + ' (' + name + ')', CRATE_GROUP_NAMES[group] + ' (' + name + ').');
+}
+
+// Movie, text, sound, theme or speech name
+function makeAssetNode(value, pType){
+    const a = ASSET_PARAM_TYPES[pType];
+    const v = String(value == null ? '' : value).trim();
+    return makeSpan(a.cls, v, a.kind + ': ' + v);
+}
+
+// Ares 148 EVA voice: the side's name in its loading screen color (colors.ini), shaded per theme
+const EVA_VOICES = {
+    '-1': { name: 'EVA disabled' },
+    '0':  { name: 'GDI/Allies',     color: 'AlliedLoad' },
+    '1':  { name: 'Nod/Soviet',     color: 'SovietLoad' },
+    '2':  { name: 'Yuri/Thirdside', color: 'ThirdLoad' },
+    '3':  { name: 'Fourthside',     color: 'Teal' }
+};
+function makeEvaVoiceNode(value){
+    const v = String(value == null ? '' : value).trim();
+    const eva = EVA_VOICES[v];
+    if (!eva) return makeSpan('param-stray', v + ' (should be -1 to 3)',
+        'Valid values are -1 EVA disabled, 0 GDI/Allies, 1 Nod/Soviet, 2 Yuri/Thirdside and 3 Fourthside.');
+    const span = makeSpan('eva-voice', v + ' (' + eva.name + ')', 'EVA voice ' + v + ': ' + eva.name);
+    const c = eva.color ? HouseColors.styleForColor(eva.color) : null;
+    if (c) { span.classList.add('has-color'); span.setAttribute('style', c.style); }
+    else span.classList.add('eva-off');
+    return span;
+}
+
+// One parameter value, colored by its triggers.ini type when that type has a color. Returns a Node or null.
+function makeTypedParamNode(value, pType, specials){
+    if (pType == HOUSE_PARAM_TYPE) return makeHouseParamNode(value, specials);
+    if (SUPERWEAPON_INDEX_TYPES.has(pType)) return makeSuperweaponNode(value);
+    if (pType == CRATE_PARAM_TYPE) return makeCrateNode(value);
+    if (pType == EVA_PARAM_TYPE) return makeEvaVoiceNode(value);
+    if (ASSET_PARAM_TYPES[pType]) return makeAssetNode(value, pType);
+    return null;
+}
+// Phobos 505/506: negative house values
+const PHOBOS_SW_HOUSES = { '-1': 'random non-neutral house', '-2': 'first neutral house', '-3': 'random human player' };
 
 // Trigger actions whose first value is picked from a fixed list
 const RANGED_ACTION_PARAMS = {
