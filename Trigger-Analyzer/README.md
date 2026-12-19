@@ -13,6 +13,7 @@ Originally created by [WhensonZWS](https://github.com/whensonZWS).
 - Shows every trigger in a map as a node and the links between triggers (enable, disable, destroy, force and shared tags) as arrows.
 - Shows local and global variables as nodes linked to the triggers that set, clear or check them.
 - Lists each trigger's events and actions with their names, descriptions and readable parameters (waypoints as `@N`, team names, house colors, named values such as radar events, crate types or EVA voices), with houses, superweapons, crates, ambient light levels and text, sound and movie names each in their own color.
+- Filters the trigger list by an event or action picked from a dropdown, listed by number and name with how many triggers use each, alongside the name and ID search.
 - Click a trigger, variable or team reference to jump to it, and use Back and Forward to return.
 - Opens a team panel with the TeamType, its ScriptType lines in plain words and its TaskForce.
 - Lists problems in an Issues panel: broken references, undeclared variables, untagged triggers, redundant events or actions, and parameters that are out of range or set where none is taken.

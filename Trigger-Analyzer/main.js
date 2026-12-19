@@ -1997,16 +1997,19 @@ var TriggerList = (function(){
     let selectedId = null;
     let searchTimer = null;
     let applyingSearch = false;
+    let filterKey = '';         // '' or 'e:61' / 'a:114': only triggers using that event or action
 
     const listEl = () => document.getElementById('triggerList');
     const searchEl = () => document.getElementById('searchMenu');
+    const filterEl = () => document.getElementById('listFilterSelect');
+    const isFiltering = () => !!filterKey || !!(searchEl() && searchEl().value.trim());
 
     function savedOpen(){
         try { return (typeof readLayout === 'function' && readLayout().listOpen) || {}; }
         catch (e) { return {}; }
     }
     function saveOpen(key, open){
-        if (applyingSearch || (searchEl() && searchEl().value.trim())) return;   // search opens/closes sections on its own
+        if (applyingSearch || isFiltering()) return;   // search and the filter open/close sections on their own
         const state = savedOpen();
         state[key] = open;
         try { if (typeof writeLayout === 'function') writeLayout({ listOpen: state }); } catch (e) {}
@@ -2053,6 +2056,9 @@ var TriggerList = (function(){
             row.appendChild(idEl);
         }
         row._search = (plainLabel(node.label) + ' ' + node.id + ' ' + String(node.id).slice(1)).toLowerCase();
+        row._uses = new Set();
+        (node.events  || []).forEach(ev => { if (Number.isFinite(ev.type)) row._uses.add('e:' + ev.type); });
+        (node.actions || []).forEach(ac => { if (Number.isFinite(ac.type)) row._uses.add('a:' + ac.type); });
         return row;
     }
 
@@ -2102,8 +2108,66 @@ var TriggerList = (function(){
             countEl.textContent = '(' + rows.length + ')';
         });
 
+        buildFilter(sections.triggers ? sections.triggers.rows : []);
         const q = searchEl() ? searchEl().value : '';
         if (q.trim()) search(q);
+    }
+
+    // ---- Event/action filter ----
+    function defName(kind, type){
+        const defs = kind === 'e' ? (typeof events !== 'undefined' ? events : null)
+                                  : (typeof actions !== 'undefined' ? actions : null);
+        const d = defs && defs[type];
+        const name = d && d.name ? String(d.name).replace(/[\s\-\u2013:]+$/, '') : '';   // names like 'Elapsed Time -' lose the trailing dash
+        return name || (kind === 'e' ? 'Unknown event' : 'Unknown action');
+    }
+    function filterLabel(key){
+        const kind = key.charAt(0), type = parseInt(key.slice(2), 10);
+        return (kind === 'e' ? 'Event ' : 'Action ') + type + ' (' + defName(kind, type) + ')';
+    }
+
+    // Lists only the events and actions used by this map's triggers, by number, with how many triggers use each
+    function buildFilter(rows){
+        const sel = filterEl();
+        filterKey = '';
+        if (!sel) return;
+        sel.innerHTML = '';
+        sel.classList.remove('is-active');
+        const all = document.createElement('option');
+        all.value = '';
+        all.textContent = 'Filter triggers by events and actions. Right click to clear the box';
+        sel.appendChild(all);
+
+        const counts = new Map();
+        rows.forEach(r => r._uses.forEach(k => counts.set(k, (counts.get(k) || 0) + 1)));
+        [['e', 'Events'], ['a', 'Actions']].forEach(([kind, title]) => {
+            const keys = Array.from(counts.keys()).filter(k => k.charAt(0) === kind)
+                .sort((a, b) => parseInt(a.slice(2), 10) - parseInt(b.slice(2), 10));
+            if (!keys.length) return;
+            const group = document.createElement('optgroup');
+            group.label = title + ' used in this map (' + keys.length + ')';
+            keys.forEach(k => {
+                const type = parseInt(k.slice(2), 10);
+                const n = counts.get(k);
+                const opt = document.createElement('option');
+                opt.value = k;
+                opt.textContent = type + ' \u2013 ' + defName(kind, type) + '  (' + n + ' trigger' + (n === 1 ? '' : 's') + ')';
+                group.appendChild(opt);
+            });
+            sel.appendChild(group);
+        });
+        sel.value = '';
+        sel.disabled = counts.size === 0;
+    }
+
+    function setFilter(key){
+        const sel = filterEl();
+        filterKey = key || '';
+        if (sel){
+            sel.value = filterKey;
+            sel.classList.toggle('is-active', !!filterKey);
+        }
+        search(searchEl() ? searchEl().value : '');
     }
 
     function markSelected(id){
@@ -2127,24 +2191,33 @@ var TriggerList = (function(){
 
     function search(value){
         const q = String(value || '').trim().toLowerCase();
+        const filtering = !!q || !!filterKey;
         applyingSearch = true;
         const open = savedOpen();
         Object.keys(sections).forEach(key => {
             const sec = sections[key];
             let shown = 0;
             sec.rows.forEach(r => {
-                const hit = !q || r._search.indexOf(q) > -1;
+                // Variables use no events or actions, so the filter hides them
+                const hit = (!q || r._search.indexOf(q) > -1) && (!filterKey || r._uses.has(filterKey));
                 r.style.display = hit ? '' : 'none';
                 if (hit) shown++;
             });
-            sec.countEl.textContent = q ? '(' + shown + ' of ' + sec.total + ')' : '(' + sec.total + ')';
-            sec.details.open = q ? shown > 0 : open[key] !== false;
+            sec.countEl.textContent = filtering ? '(' + shown + ' of ' + sec.total + ')' : '(' + sec.total + ')';
+            sec.details.open = filtering ? shown > 0 : open[key] !== false;
         });
         setTimeout(() => { applyingSearch = false; }, 0);
         if (window.StatusBar){
-            if (q){
+            if (filtering){
                 let hits = 0; Object.keys(sections).forEach(k => sections[k].rows.forEach(r => { if (r.style.display !== 'none') hits++; }));
-                StatusBar.message(hits + ' match' + (hits === 1 ? '' : 'es') + ' for "' + value.trim() + '"', hits ? null : 'warning');
+                let msg;
+                if (filterKey){
+                    msg = hits + ' trigger' + (hits === 1 ? '' : 's') + ' use' + (hits === 1 ? 's ' : ' ') + filterLabel(filterKey);
+                    if (q) msg += ' and match "' + value.trim() + '"';
+                }else{
+                    msg = hits + ' match' + (hits === 1 ? '' : 'es') + ' for "' + value.trim() + '"';
+                }
+                StatusBar.message(msg, hits ? null : 'warning');
             }else{
                 StatusBar.message('');
             }
@@ -2176,11 +2249,23 @@ var TriggerList = (function(){
                 box.focus();
             });
         }
+        const sel = filterEl();
+        if (sel){
+            sel.addEventListener('change', () => setFilter(sel.value));
+            sel.addEventListener('keydown', function(e){
+                if (e.key === 'Escape' && filterKey){ e.preventDefault(); setFilter(''); }
+            });
+            // Right-click resets the filter, like the search box
+            sel.addEventListener('contextmenu', function(e){
+                e.preventDefault();
+                if (filterKey) setFilter('');
+            });
+        }
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
 
-    return { build, markSelected, search };
+    return { build, markSelected, search, setFilter };
 })();
 window.TriggerList = TriggerList;
 

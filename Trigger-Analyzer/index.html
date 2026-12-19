@@ -41,6 +41,11 @@ html, body, .main, .content {
     --searchbox-dark-hover: #3f6469;
     --searchbox-light-hover: #afd6db;
 
+    --filterbox-dark: #2f3d4e;
+    --filterbox-light: #c3d6ee;
+    --filterbox-dark-hover: #3f5269;
+    --filterbox-light-hover: #b3c8e3;
+
     --trigger-enable: #17CB49;
     --trigger-disable: #f74141;
     --trigger-destroy: #FFEE22;
@@ -160,8 +165,8 @@ body.light-mode #mapFileName {
 #info {
     flex: 0 0 40%;
     min-height: var(--info-min-h);
-    /* leave room for the divider (5px), the search box (36px) and the list's minimum */
-    max-height: calc(100% - 41px - var(--list-min-h));
+    /* leave room for the divider (5px), the search box (36px), the event/action filter (36px) and the list's minimum */
+    max-height: calc(100% - 77px - var(--list-min-h));
     overflow-x: hidden; /* Hide horizontal scrollbar */
     overflow-y: auto; /* Add vertical scrollbar */
     font-size: 14px;
@@ -175,6 +180,8 @@ body.light-mode #mapFileName {
     border: 1px solid var(--border-light);
     border-left: none;
     border-right: none;
+    padding: 0 10px;            /* same text inset as the filter box below */
+    font-size: 13px;
     overflow: auto;
 }
 #searchMenu::placeholder {
@@ -190,6 +197,71 @@ body.light-mode #mapFileName {
 body.light-mode #searchMenu::placeholder {
     color: var(--color-light);
 }
+/* Event/action filter under the search box */
+.list-filter {
+    flex: 0 0 36px;             /* same height as the search box */
+    display: flex;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--border-light);
+}
+#listFilterSelect {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    /* Drop the native look: its built-in text inset differs between browsers and systems (Windows adds more),
+       so the text could not line up with the search box. 3px border + 7px padding = the search box's 10px. */
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    padding: 0 26px 0 7px;
+    text-indent: 0;
+    text-overflow: ellipsis;
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+    background-size: 10px 6px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23cccccc' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    border: none;
+    border-left: 3px solid transparent;
+    border-radius: 0;
+    font: inherit;
+    font-size: 13px;
+    color-scheme: dark;
+    background-color: var(--filterbox-dark);
+    color: var(--color-dark);
+    cursor: pointer;
+}
+#listFilterSelect:hover:not(:disabled) { background-color: var(--filterbox-dark-hover); }
+#listFilterSelect:focus,
+#listFilterSelect:focus-visible {
+    outline: none;
+    box-shadow: inset 0 -2px 0 var(--color-accent);
+}
+#listFilterSelect:disabled { opacity: 0.55; cursor: default; }
+#listFilterSelect.is-active {
+    border-left-color: var(--color-accent);
+    color: #fff;
+}
+#listFilterSelect option,
+#listFilterSelect optgroup {
+    background: var(--input-bg-dark);
+    color: var(--color-dark);
+}
+body.light-mode .list-filter { border-bottom-color: lightgray; }
+body.light-mode #listFilterSelect {
+    color-scheme: light;
+    background-color: var(--filterbox-light);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23222222' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    color: var(--color-light);
+}
+body.light-mode #listFilterSelect:hover:not(:disabled) { background-color: var(--filterbox-light-hover); color: #000; }
+body.light-mode #listFilterSelect.is-active { color: #000; }
+body.light-mode #listFilterSelect option,
+body.light-mode #listFilterSelect optgroup {
+    background: var(--input-bg-light);
+    color: var(--color-light);
+}
+
 #triggerList {
     flex: 1 1 0;
     min-height: 0;
@@ -1255,6 +1327,13 @@ body.light-mode .sb-issues:hover {
              aria-label="Resize info box and list" aria-valuemin="0" aria-valuemax="100"
              title="Drag, or focus and use the arrow keys, to resize. Double-click or press Home to reset."></div>
         <input type="search" id='searchMenu' placeholder="Search name or ID. Right click to clear the box" title="Search triggers and variables by name or ID. Right-click or Esc clears it." autocomplete="off">
+        <div id="listFilter" class="list-filter">
+            <select id="listFilterSelect" disabled
+                    title="Show only the triggers that use this event or action. Type a number to jump to it. Right-click or Esc resets it."
+                    aria-label="Filter triggers by event or action">
+                <option value="">Filter triggers by events and actions. Right click to clear the box</option>
+            </select>
+        </div>
         <div id="triggerList">
             <div class="list-placeholder">Triggers and variables will be listed here.</div>
         </div>

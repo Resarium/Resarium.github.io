@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+### Trigger list
+- New dropdown under the search box shows only the triggers that use a chosen event or action. It lists the events and actions used in the map by number and name, for example `61 – TechType does not exist (2 triggers)`, so there is no need to look up what a number means first. Type a number to jump to it in the list.
+- The filter works together with the search box: both have to match. Variables are hidden while it is set.
+- Right-click or Esc resets the filter. It resets when another map is opened.
+
 ### Toolbar
 - New Code button (next to the theme toggle) opens the Trigger-Analyzer source on GitHub in a new tab.
 
