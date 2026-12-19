@@ -1652,6 +1652,34 @@ function keepZoomOnResize(net) {
     });
 }
 
+// vis-network can end up running several render loops at once. When a camera animation is cut
+// short by a new one (clicking another trigger while the graph is still zooming), it marks its
+// pending animation frame as gone without cancelling it, and the new animation then schedules a
+// second loop next to the first. Every quick click adds one more loop, so each frame is drawn
+// several times over until the last animation ends and all the loops stop together.
+// Keep track of the pending frame here instead, so only one loop ever runs.
+function keepSingleRenderLoop(net) {
+    const r = net && net.renderer;
+    if (!r || r._singleLoop) return;
+    if (typeof r._startRendering !== 'function' || typeof r._redraw !== 'function') return;
+    let pending = 0;
+    const step = function () {
+        pending = 0;
+        r.requestAnimationFrameRequestId = undefined;
+        if (r.renderingActive !== true) return;
+        r._startRendering();
+        r._redraw();
+    };
+    r._startRendering = function () {
+        if (r.renderingActive === true && !pending) {
+            pending = window.requestAnimationFrame(step);
+            r.requestAnimationFrameRequestId = pending;   // still cancelled by vis on destroy
+        }
+    };
+    r._renderStep = step;
+    r._singleLoop = true;
+}
+
 function renderWelcomeNetwork() {
     if (typeof vis === 'undefined') return;
     const container = document.getElementById('nodeGraph');
@@ -1670,6 +1698,7 @@ function renderWelcomeNetwork() {
     );
     NeighborhoodFocus.attach(window.network, welcomeNodes, welcomeEdges);
     keepZoomOnResize(window.network);
+    keepSingleRenderLoop(window.network);
     window.network.fit();
 }
 
@@ -3072,6 +3101,7 @@ function generateNetwork(raw) {
     network = new vis.Network(container, data, getThemedNetworkOptions());
     NeighborhoodFocus.attach(network, nodesData, edgesData);
     keepZoomOnResize(network);
+    keepSingleRenderLoop(network);
     updateStatusCounts();
     TriggerList.build(nodes);
 

@@ -2,6 +2,9 @@
 
 ## 2026-12-19
 
+### Graph
+- Clicking several triggers in the list in quick succession no longer slows the page down until the last zoom ends. Each interrupted zoom used to leave an extra render loop running, so the graph was drawn up to once per click every frame; now it is drawn once per frame, and the last zoom takes its full second again instead of rushing.
+
 ### Trigger list
 - New dropdown under the search box shows only the triggers that use a chosen event or action. It lists the events and actions used in the map by number and name, for example `61 – TechType does not exist (2 triggers)`, so there is no need to look up what a number means first. Type a number to jump to it in the list.
 - The filter works together with the search box: both have to match. Variables are hidden while it is set.
