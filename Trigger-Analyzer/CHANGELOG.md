@@ -5,6 +5,9 @@
 ### Toolbar
 - New Code button (next to the theme toggle) opens the Trigger-Analyzer source on GitHub in a new tab.
 
+### Issues
+- New warning when a trigger enables, disables, destroys or forces the same trigger more than once, for example `Trigger 01000000 (Intro) enables trigger 01000001 (Wave 1) 2 times.`
+
 ### Info box
 - Action 115 reads `Flash CAOILR Cameo for 80 frames (5.3 ingame seconds)`.
 - Action 131 reads `Flash Building GAPOWR for 45 frames (3 ingame seconds)` (the building is left out when it is 0).

@@ -3031,6 +3031,7 @@ const ISSUE_TYPES = {
 	'no-triggers':         { severity: 'warning', group: 'Map structure' },
     'no-tags':             { severity: 'warning', group: 'Triggers without a tag' },
     'redundant-entry':     { severity: 'warning', group: 'Redundant events or actions' },
+    'repeated-trigger-action': { severity: 'warning', group: 'Triggers enabled, disabled, destroyed or forced more than once' },
     'unused-parameter':    { severity: 'warning', group: 'Parameters on events that take none' },
     'out-of-range':        { severity: 'warning', group: 'Parameters out of range' }
 };
@@ -3743,6 +3744,27 @@ function parseText(data){
                 'Event 0 (-No Event-) and action 0 (-No Action-) do nothing and can be removed.'
             ));
         }
+
+        // The same trigger destroyed (12), forced (22), enabled (53) or disabled (54) more than once by this trigger
+        const TRIGGER_ACTION_VERBS = { 12: 'destroys', 22: 'forces', 53: 'enables', 54: 'disables' };
+        const repeatCounts = new Map();
+        (obj.actions || []).forEach(function(ac){
+            const verb = TRIGGER_ACTION_VERBS[Number(ac.type)];
+            if(!verb) return;
+            const key = Number(ac.type) + '|' + String(ac.p[1]).trim();
+            repeatCounts.set(key, (repeatCounts.get(key) || 0) + 1);
+        });
+        repeatCounts.forEach(function(count, key){
+            if(count < 2) return;
+            const [type, target] = key.split('|');
+            const targetName = config.Triggers[target] ? ` (${config.Triggers[target].split(',')[2]})` : '';
+            warning.push(makeIssue(
+                'repeated-trigger-action',
+                `Trigger ${item} (${arr[2]}) ${TRIGGER_ACTION_VERBS[type]} trigger ${target}${targetName} ${count} times.`,
+                item,
+                'All actions of a trigger run at once, so the extra ones do nothing and can be removed.'
+            ));
+        });
 
         // Actions whose value comes from a fixed list (48 camera speed, 52 light behavior)
         (obj.actions || []).forEach(function(ac, idx){
