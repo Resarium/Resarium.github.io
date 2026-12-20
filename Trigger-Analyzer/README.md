@@ -19,6 +19,7 @@ Originally created by [WhensonZWS](https://github.com/whensonZWS).
 - Lists problems in an Issues panel: broken references, undeclared variables, untagged triggers, redundant events or actions, and parameters that are out of range or set where none is taken.
 - Supports vanilla, [Ares](#ares-support) and [Phobos](#phobos-support) trigger events and actions, and vanilla, Ares and Phobos script actions.
 - Works in dark and light mode, with resizable panels.
+- Opens maps with thousands of triggers in seconds: the starting layout is computed in a web worker (see [Worker layout](#worker-layout)).
 
 ## Ares support
 
@@ -105,6 +106,54 @@ Action names and descriptions live in `scripts.ini`, under `[ScriptActions]`, in
 
 The second value is the parameter type, which decides how the parameter is shown. The header of `scripts.ini` lists the supported types. The file covers Red Alert 2 and Yuri's Revenge (0–64), Ares (53–55 improved, 65–70) and Phobos (10000–10104, 12000–12002, 14000–14004, 16000–16005, 18000–18071). Actions that are not in the file are shown as "Unknown action".
 
-## Built with
+## Worker layout
 
-- [vis.js Network](https://visjs.github.io/vis-network/docs/network/) for rendering the graph.
+Trigger-Analyzer computes the starting positions off the main thread, then draws the graph and lets vis-network physics carry on from there, as before.
+
+- **How it works:** `layout-worker.js` runs [ForceAtlas2](https://github.com/graphology/graphology/tree/master/src/layout-forceatlas2) from [graphology](https://graphology.github.io/) (MIT) in a web worker. It then scales the result to screen pixels, spreads dense maps out so labels have room, and pushes overlapping boxes apart. The status bar shows the progress, and the page stays usable while it runs.
+- **Stop** ends the layout early and draws the positions reached so far.
+- **Physics** is on after loading, for every map size, with the same node and link settings as before. On maps with thousands of triggers the live simulation keeps the page slow until you turn Physics off.
+- **Tree** works as before. Turning it off goes back to the worker layout, and physics carries on from there.
+- The status bar shows how long the load took, for example `Loaded in 3.9 s (layout 3.0 s, drawing 0.5 s)`.
+- The worker needs the page to be served over http(s), as on GitHub Pages. Opened straight from disk (`file://`), the browser blocks workers, and the page falls back to vis-network physics.
+
+### Load times
+
+Measured on the dense benchmark maps (the worst case) in headless Chrome on a 4-core Linux machine with software rendering, from picking the file to the graph being drawn. "Frozen" is the longest time the page did not respond.
+
+On a desktop with a Ryzen 7 9700X, a real 3000-trigger map went from 96 s to 1.2 s.
+
+| Map | Before the worker layout | With the worker layout |
+|---|---|---|
+| 500 triggers | 37 s, frozen up to 1.9 s | 0.7 s, frozen up to 0.15 s |
+| 1500 triggers | 2.5 min, frozen up to 7.9 s | 2.0 s, frozen up to 0.5 s |
+| 3000 triggers | 6.0 min, frozen up to 19.5 s | 4.1 s, frozen up to 1.4 s |
+| 5000 triggers | 11.7 min, frozen up to 37.5 s | 7.0 s, frozen up to 2.4 s |
+
+The worker layout times are to the first drawing, with Physics on and curved links. Most of the remaining freeze is vis-network setting up the curved links. After that the live simulation ran at about 2 frames per second at 3000 triggers and 1 at 5000 here, the same as before once loading finished, and it had not settled after 5 minutes. Turning Physics off makes the graph responsive again.
+
+### Test maps and tools
+
+- `test-maps/` has benchmark maps: `clustered-3000.map` and `clustered-5000.map` (sections that mostly link among themselves, like a real mission) and `dense-5000.map` (links and variables spread across the whole map, a worst case).
+- `tools/make-map.js` makes more: `node tools/make-map.js 4000 my-test.map 12345 mixed` (use `random` instead of `mixed` for the dense kind).
+- `tools/layout-worker-src.js` is the readable source of `layout-worker.js`. To rebuild it after a change, run `npm install` and then `npm run build` in `tools/`.
+
+## Map data and privacy
+
+Trigger-Analyzer has no telemetry, and nothing is taken from your map.
+
+- **Your map stays on your computer.** The map file is read locally by your browser and is never uploaded or sent anywhere. The tool has no server, no analytics and no tracking.
+- **Your map is only read, never changed.** The tool reads the file to build the graph and does not write to it or save a copy of it.
+- **Only display settings are saved.** Your theme, your panel sizes and the neighborhood focus setting are kept in your browser's local storage, so they are still there next time. Nothing from the map itself is stored.
+- **What the page downloads.** Only its own files. vis-network (pinned to 10.3.0), the Lucide icons and the Inter font are stored in the `vendor` folder next to the page, and the page reads its `triggers.ini`, `scripts.ini` and `colors.ini` from the same place. Nothing is fetched from another website, and no map data goes anywhere.
+
+## Credits
+
+- **[WhensonZWS](https://github.com/whensonZWS)** created the original Trigger-Analyzer.
+- **[Resarium](https://github.com/Resarium/)** maintains and develops this version.
+- **[stefanaonx](https://github.com/stefanaonx/)** assisted with code.
+- **[vis.js Network](https://visjs.github.io/vis-network/docs/network/)** (Apache-2.0 or MIT) draws the graph.
+- **[graphology](https://graphology.github.io/)** and **[graphology-layout-forceatlas2](https://github.com/graphology/graphology/tree/master/src/layout-forceatlas2)** by Guillaume Plique (MIT) compute the layout in `layout-worker.js`. ForceAtlas2 was designed by Mathieu Jacomy, Tommaso Venturini, Sebastien Heymann and Mathieu Bastian ([PLoS ONE, 2014](https://doi.org/10.1371/journal.pone.0098679)).
+- **[Lucide](https://lucide.dev/)** (ISC) provides the toolbar icons.
+- **[Inter](https://rsms.me/inter/)** by Rasmus Andersson (SIL Open Font License) is the interface font.
+- The **[Ares](https://ares-developers.github.io/Ares-docs/)** and **[Phobos](https://phobos.readthedocs.io/)** documentation is the source for their trigger events, actions and script actions.

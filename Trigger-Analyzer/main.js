@@ -1347,6 +1347,11 @@ var NeighborhoodFocus = (function () {
 
 window.NeighborhoodFocus = NeighborhoodFocus;
 
+function physicsWanted() {
+    const t = document.getElementById('togglePhysics');
+    return !!(t && t.checked);
+}
+
 function getThemedNetworkOptions() {
     const css = getComputedStyle(document.body);
 
@@ -1355,14 +1360,18 @@ function getThemedNetworkOptions() {
             navigationButtons: false,
             keyboard: false
         },
+        // Positions come from the layout worker; physics then carries on live from there,
+        // without vis's own blocking stabilization pass
         physics: {
-            enabled: true,
+            enabled: physicsWanted(),
+            stabilization: false,
             barnesHut: {
                 springConstant: 0.05,
                 centralGravity: 0.4
             }
         },
         layout: {
+            improvedLayout: false,
             hierarchical: {
                 enabled: false
             }
@@ -1829,6 +1838,7 @@ pc.addEventListener("change", (e) =>{
 });
 var sb = document.getElementById('btnAbort');
 sb.addEventListener("click",(e)=>{
+    if (LayoutWorker.isRunning()) { LayoutWorker.stop(); return; }
     if (!window.network) return;
     network.stopSimulation();
     StatusBar.setProgress(null);
@@ -1838,10 +1848,15 @@ sb.addEventListener("click",(e)=>{
 var tree = document.getElementById('toggleTree');
 tree.addEventListener('change', (e) => {
     if (!window.network) return;
-    const themedOptions = e.target.checked ? getThemedTreeOptions() : getThemedNetworkOptions();
-    network.setOptions(themedOptions);
-
-    document.getElementById('togglePhysics').checked = true;
+    if (e.target.checked) {
+        document.getElementById('togglePhysics').checked = true;
+        network.setOptions(getThemedTreeOptions());
+    } else {
+        // Back to the worker layout, with physics carrying on from there
+        document.getElementById('togglePhysics').checked = true;
+        network.setOptions(getThemedNetworkOptions());
+        LayoutWorker.restorePositions();
+    }
     network.fit();
 
     const count = (typeof nodesView !== 'undefined' && nodesView) ? nodesView.length : 0;
@@ -1902,6 +1917,7 @@ function escapeHtml(str){
 }
 
 function destroyNetwork(){
+    if(typeof LayoutWorker !== 'undefined') LayoutWorker.cancel();
     if(typeof NeighborhoodFocus !== 'undefined') NeighborhoodFocus.detach();
     if(window.network && typeof window.network.destroy === 'function'){
         try{ window.network.destroy(); }catch(e){ /* already torn down */ }
@@ -1947,7 +1963,9 @@ function loadMapFile(file){
         var stage = 'parse';
         try{
             destroyNetwork();
+            LoadTimer.start(file.name);
             raw = parseText(e.target.result);
+            LoadTimer.mark('parse');
             stage = 'graph';
             generateNetwork(raw);
         }catch(error){
@@ -3095,15 +3113,65 @@ function generateNetwork(raw) {
         edges: edgesData
     };  
     
-    document.getElementById('togglePhysics').checked = true;
     document.getElementById('toggleTree').checked = false;
+    TriggerList.build(nodes);
+    updateStatusCounts();
 
+    // Lay the graph out in a web worker, then draw it once with physics off.
+    // Without worker support (a page opened from file://), fall back to vis physics.
+    const started = LayoutWorker.run(nodes, edges, {
+        progress: function (pct) {
+            StatusBar.setState('Laying out graph\u2026 ' + pct + '%', 'busy');
+            StatusBar.setProgress(pct);
+        },
+        done: function (positions, info) {
+            LoadTimer.mark('layout');
+            StatusBar.setState('Drawing graph\u2026', 'busy');
+            StatusBar.setProgress(100);
+            nodesData.update(positions);
+            document.getElementById('togglePhysics').checked = true;
+            // Let the status bar paint before the (blocking) first draw
+            requestAnimationFrame(function () { setTimeout(function () {
+                if (nodesData !== data.nodes.getDataSet()) return;   // another map was loaded meanwhile
+                createGraph(data, selectHint);
+                LoadTimer.mark('draw');
+                StatusBar.setProgress(null);
+                const t = LoadTimer.finish();
+                StatusBar.setState(info.stopped ? 'Layout stopped early' : 'Loaded');
+                StatusBar.message('Loaded in ' + (t.total / 1000).toFixed(1) + ' s (layout '
+                    + (t.layout / 1000).toFixed(1) + ' s, drawing ' + (t.draw / 1000).toFixed(1) + ' s)', null, 8000);
+            }, 0); });
+        },
+        error: function (message) {
+            console.log('Layout worker failed, using vis physics instead.', message);
+            fallbackPhysics();
+        }
+    });
+    if (!started) fallbackPhysics();
+
+    function fallbackPhysics() {
+        document.getElementById('togglePhysics').checked = true;
+        createGraph(data, selectHint);
+        network.setOptions({ physics: { enabled: true, stabilization: { enabled: true } } });
+        network.on("stabilizationProgress", function (params) {
+            const pct = Math.round(params.iterations / params.total * 100);
+            StatusBar.setState('Laying out graph\u2026 ' + pct + '%', 'busy');
+            StatusBar.setProgress(pct);
+        });
+        network.once("stabilizationIterationsDone", function () {
+            StatusBar.setState('Loaded');
+            StatusBar.setProgress(null);
+        });
+        network.stabilize();
+    }
+};
+
+function createGraph(data, selectHint) {
     network = new vis.Network(container, data, getThemedNetworkOptions());
     NeighborhoodFocus.attach(network, nodesData, edgesData);
     keepZoomOnResize(network);
     keepSingleRenderLoop(network);
     updateStatusCounts();
-    TriggerList.build(nodes);
 
     network.on("click", function (params) {
         if(params.nodes.length > 0){
@@ -3118,19 +3186,111 @@ function generateNetwork(raw) {
             network.focus(params.nodes[0],focusOptions);
         }
     });
+}
 
-    // Loading progress and info display
-    network.on("stabilizationProgress", function (params) {
-        const pct = Math.round(params.iterations / params.total * 100);
-        StatusBar.setState('Laying out graph\u2026 ' + pct + '%', 'busy');
-        StatusBar.setProgress(pct);
-    });
+// =========================================================
+//  Load timing, shown in the status bar and kept in window.lastLoadTimings
+// =========================================================
+var LoadTimer = (function () {
+    let t0 = 0, last = 0, parts = {};
+    function start(name) { t0 = last = performance.now(); parts = { file: name }; }
+    function mark(name) { const now = performance.now(); parts[name] = Math.round(now - last); last = now; }
+    function finish() {
+        parts.total = Math.round(performance.now() - t0);
+        window.lastLoadTimings = Object.assign({}, parts);
+        console.log('Load timings (ms)', window.lastLoadTimings);
+        return parts;
+    }
+    return { start, mark, finish };
+})();
 
-    network.once("stabilizationIterationsDone", function () {
-        StatusBar.setState('Loaded');
-        StatusBar.setProgress(null);
-    });
-};
+// =========================================================
+//  Layout worker: ForceAtlas2 in layout-worker.js, off the main thread
+// =========================================================
+var LayoutWorker = (function () {
+    let worker = null;
+    let saved = null;   // last positions, to come back to after the Tree layout
+
+    // Rough box size of a node as vis-network draws it, so the worker can keep boxes apart
+    const measureCtx = document.createElement('canvas').getContext('2d');
+    function boxSize(node) {
+        const text = plainLabel(node.label);
+        measureCtx.font = '14px arial';
+        const textW = measureCtx.measureText(text).width;
+        if (node.shape === 'box') {
+            const lines = Math.max(1, Math.ceil(textW / 190));
+            return [Math.min(200, textW + 12), 14 * lines + 12];
+        }
+        // Diamonds and triangles draw their label below the shape
+        return [Math.max(50, Math.min(textW, 300)), 70];
+    }
+
+    function cancel() {
+        if (worker) { worker.terminate(); worker = null; }
+    }
+
+    function run(nodes, edges, cb) {
+        cancel();
+        saved = null;
+        if (typeof Worker === 'undefined') return false;
+        try {
+            worker = new Worker('layout-worker.js');
+        } catch (e) {
+            console.log('Could not start the layout worker.', e);
+            worker = null;
+            return false;
+        }
+        const index = new Map();
+        const ids = [], widths = [], heights = [];
+        nodes.forEach(function (n, i) {
+            index.set(n.id, i);
+            ids.push(n.id);
+            const [w, h] = boxSize(n);
+            widths.push(w); heights.push(h);
+        });
+        const pairs = [];
+        edges.forEach(function (e) {
+            const a = index.get(e.from), b = index.get(e.to);
+            if (a != null && b != null) pairs.push([a, b]);
+        });
+        const me = worker;
+        worker.onmessage = function (ev) {
+            if (worker !== me) return;
+            const m = ev.data;
+            if (m.type === 'progress') cb.progress(m.pct);
+            else if (m.type === 'done') {
+                worker.terminate(); worker = null;
+                const xy = m.xy;
+                saved = ids.map(function (id, i) { return { id: id, x: xy[2 * i], y: xy[2 * i + 1] }; });
+                cb.done(saved, m);
+            } else if (m.type === 'error') {
+                worker.terminate(); worker = null;
+                cb.error(m.message);
+            }
+        };
+        worker.onerror = function (ev) {
+            if (worker !== me) return;
+            ev.preventDefault();
+            worker.terminate(); worker = null;
+            cb.error(ev.message || 'worker error');
+        };
+        worker.postMessage({ type: 'start', ids: ids, edges: pairs, widths: widths, heights: heights });
+        return true;
+    }
+
+    function stop() {
+        if (worker) {
+            worker.postMessage({ type: 'stop' });
+            StatusBar.message('Stopping the layout: drawing what it has so far.', null, 4000);
+        }
+    }
+
+    function restorePositions() {
+        if (saved && typeof nodesData !== 'undefined' && nodesData) nodesData.update(saved);
+    }
+
+    return { run, stop, cancel, restorePositions, isRunning: function () { return !!worker; } };
+})();
 
 // =========================================================
 //  Issues

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-20
+
+### Graph
+- The layout is computed once in a web worker with ForceAtlas2 (graphology) instead of by vis-network physics, so big maps open in seconds and the page stays responsive meanwhile. A benchmark 5000-trigger map is drawn in about 7 s instead of about 12 minutes.
+- The status bar shows layout progress, then how long the load took.
+- Physics is on after loading and carries on from the computed layout, with the same node and link settings as before. vis-network's own blocking stabilization pass is skipped.
+- Turning Tree off goes back to the computed layout, with physics on.
+- Stop ends the layout early and draws what it has so far.
+
 ## 2026-12-19
 
 ### Graph

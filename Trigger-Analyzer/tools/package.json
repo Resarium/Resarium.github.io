@@ -1,0 +1,13 @@
+{
+  "name": "trigger-analyzer-worker-tools",
+  "private": true,
+  "description": "Rebuilds ../layout-worker.js from layout-worker-src.js",
+  "scripts": {
+    "build": "esbuild layout-worker-src.js --bundle --minify --format=iife --target=es2018 --legal-comments=none --banner:js=\"/*! Trigger Analyzer layout worker. Bundles graphology and graphology-layout-forceatlas2 (MIT, (c) Guillaume Plique). Source: tools/layout-worker-src.js */\" --outfile=../layout-worker.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "graphology": "^0.26.0",
+    "graphology-layout-forceatlas2": "^0.10.1"
+  }
+}
